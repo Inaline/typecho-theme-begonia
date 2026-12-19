@@ -1,0 +1,139 @@
+// ---------------------------------------------------------------------------
+// Reset + 基础排版
+// ---------------------------------------------------------------------------
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  // 画布底色。整页背景图层（z-index: -1，首页 / 分类 / 标签词条页）就压在这层之上，
+  // 页面 body 透明后它是唯一的兜底：iOS 橡皮筋过卷露出来的、以及图片解码前
+  // 闪出来的，都是它，不能是浏览器默认的白。
+  background-color: var(--color-bg);
+  // 与 body 的 transition 同步：内容短于视口时（body 盒比画布矮）切主题，
+  // 只在 body 区过渡而画布硬切，会在 body 底边露出一条错位的缝
+  transition: background-color var(--duration-base) var(--ease);
+  // 锚点跳转平滑滚动（首页下箭头 → 文章列表）。
+  // 放全局而非只挂在箭头上：以后所有页内锚点（目录、脚注回跳）都该是平滑的。
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    // 前庭敏感人群对整页滚动动画反应很强，这里必须关掉
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.75;
+  color: var(--color-text);
+  background: var(--color-bg);
+  transition: background-color var(--duration-base) var(--ease),
+              color var(--duration-base) var(--ease);
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-heading);
+  line-height: 1.4;
+  font-weight: 400; // 手写体笔画较粗，正常字重即可
+}
+
+p {
+  margin: 0 0 1em;
+}
+
+a {
+  color: var(--color-primary);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--color-primary-hover);
+  }
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+// 主内容区：两栏布局落地前，内容使用较窄的内容宽度
+.main {
+  // Header 是 fixed，不占文档流，这里补回它的高度
+  padding: calc(var(--header-height) + var(--space-6)) 0 var(--space-8);
+  min-height: 60vh;
+}
+
+// 首页：Hero 要铺满整个视口并钻到 Header 底下，不补
+.main--home {
+  padding-top: 0;
+}
+
+// 文章页：顶部大图同样从 y=0 起铺，钻到 fixed Header 底下（§8）
+.main--post {
+  padding-top: 0;
+}
+
+// 分类 / 标签词条页：标题区与整页背景同样从 y=0 起铺（§7.12）
+.main--term {
+  padding-top: 0;
+}
+
+// 归档页：顶部大图同样从 y=0 起铺，钻到 fixed Header 底下（§7.13）
+.main--archive {
+  padding-top: 0;
+}
+
+// 分类 / 标签索引页：复用归档式顶部大图，同样从 y=0 起铺（§7.12）
+.main--taxonomy {
+  padding-top: 0;
+}
+
+// 搜索页：顶部大图同样从 y=0 起铺（§7.15）
+.main--search {
+  padding-top: 0;
+}
+
+// Hero 之后的首页内容，与 Hero 拉开距离
+.hero + .container {
+  padding-top: var(--space-6);
+}
+
+// 下箭头的锚点落点。Header 是 fixed，会盖住视口顶部 56px，
+// 不预留的话滚过去的第一行（现在是首张文章卡片）正好压在标题栏底下。
+#home-content {
+  scroll-margin-top: calc(var(--header-height) + var(--space-4));
+}
+
+.container {
+  max-width: var(--content-width);
+  margin: 0 auto;
+  padding: 0 var(--space-5);
+}
+
+// 两栏页面（首页 / 分区 / 标签词条 / 文章页正文）改用全站容器宽度：与 Header 左右对齐，见 §7.8 / §8
+.container--wide {
+  max-width: var(--container-width);
+}
+
+// 只给读屏的标题 / 说明：视觉上收起，仍留在可访问性树里。
+// 动态页没有可见标题（封面本身就是页面入口），用 h1 补页面语义（§7.14）
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}

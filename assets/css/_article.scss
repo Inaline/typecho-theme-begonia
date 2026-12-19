@@ -1,0 +1,512 @@
+// ---------------------------------------------------------------------------
+// 文章页（DESIGN.md §8）
+//
+// 结构：顶部通栏大图（标题区叠在图上）→ 左侧正文卡片 + 右侧栏（复用首页侧栏，§7.8）。
+// 大图从 y=0 起铺，Header 在页面顶部转为透明态（§6.7）。
+// ---------------------------------------------------------------------------
+
+// --- 顶部大图 ---
+
+.post-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  // 常规屏幕上按视口宽度伸缩；标题区在窄屏变高时允许把大图一起撑高，文字不越界
+  min-height: var(--post-hero-height);
+  overflow: hidden;
+  // 图片解码完成前的兜底底色，避免闪白
+  background: var(--color-surface);
+}
+
+.post-hero-image {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+// 两层压暗：顶部保证 fixed Header 的白字可读；底部为标题 / 信息 / 分类标签铺深底。
+// 标题区贴着底部，所以底部遮罩比顶部重
+.post-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background-image:
+    linear-gradient(to bottom, var(--post-hero-scrim-top) 0%, transparent 28%),
+    linear-gradient(to top,
+      var(--post-hero-scrim-bottom) 0%,
+      var(--post-hero-scrim-top) 58%,
+      transparent 100%);
+  pointer-events: none;
+}
+
+// --- 叠在 hero 上的标题区 ---
+
+.post-page .post-hero .post-header {
+  position: relative;
+  // 压在浪花（z-index: 2）之上，标题与标签不会被波形盖住
+  z-index: 3;
+  width: 100%;
+  // 顶部给 fixed Header 让位；底部在原有留白外再让出一档给浪花
+  padding-top: calc(var(--header-height) + var(--space-2));
+  padding-bottom: calc(var(--space-8) + var(--space-4) + var(--space-4));
+  text-align: center;
+  color: var(--color-over-hero);
+}
+
+// --- 大图底部浪花 ---
+
+// 四层波形横向漂移，最底一层取页面底色，让大图以波浪边缘沉入正文区灰底。
+// 结构见 layouts/posts/page.html；--post-wave-height 见 _tokens.scss
+.post-hero-wave {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: var(--post-wave-height);
+  z-index: 2; // 在压暗遮罩之上、标题区（z-index: 3）之下
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.post-hero-wave-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.post-hero-wave-parallax > use {
+  fill: var(--color-bg);
+  // 长周期漂移：不同层不同速度，形成视差
+  animation: post-wave-move 24s cubic-bezier(.36, .45, .63, .53) infinite;
+}
+
+.post-hero-wave-parallax > use:nth-child(1) {
+  animation-delay: -2s;
+  animation-duration: 9s;
+  opacity: .7;
+}
+
+.post-hero-wave-parallax > use:nth-child(2) {
+  animation-delay: -3s;
+  animation-duration: 13s;
+  opacity: .5;
+}
+
+.post-hero-wave-parallax > use:nth-child(3) {
+  animation-delay: -4s;
+  animation-duration: 17s;
+  opacity: .3;
+}
+
+.post-hero-wave-parallax > use:nth-child(4) {
+  animation-delay: -5s;
+  animation-duration: 24s;
+}
+
+@keyframes post-wave-move {
+  0% { transform: translate3d(-90px, 0, 0); }
+  100% { transform: translate3d(85px, 0, 0); }
+}
+
+// 窄屏收矮一档，并隐藏中间两层，只留最淡与最实的两层（与参考站一致）
+@media (max-width: 768px) {
+  .post-hero-wave {
+    height: 44px;
+  }
+
+  .post-hero-wave-parallax > use:nth-child(2),
+  .post-hero-wave-parallax > use:nth-child(3) {
+    display: none;
+  }
+}
+
+// 减少动态效果：波形停在原地
+@media (prefers-reduced-motion: reduce) {
+  .post-hero-wave-parallax > use {
+    animation: none;
+  }
+}
+
+.post-page .post-title {
+  // 标题是页面主视觉，比列表卡片高两档；窄屏由 clamp 自动收回
+  font-size: clamp(1.75rem, 4vw, 2.5rem);
+  line-height: 1.35;
+  margin-bottom: var(--space-3);
+  color: var(--color-over-hero);
+  // 长标题折成两行时尽量让两行长度均衡
+  text-wrap: balance;
+}
+
+.post-page .post-hero .post-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+  color: var(--color-over-hero-soft);
+  font-size: 0.9375rem;
+}
+
+.post-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+
+  i {
+    font-size: 0.875rem;
+  }
+}
+
+// 信息分隔线：独立元素，颜色 / 高度与文字一致；左右间距由 .post-meta 的 gap 提供
+.post-meta-sep {
+  flex: none;
+  align-self: center;
+  width: 1px;
+  height: 1em;
+  background: var(--color-over-hero-soft);
+}
+
+// --- 分类 / 标签 ---
+
+// 只做文字链接，不再用胶囊：压在照片上，悬停提亮 + 下划线。
+// 分类链接各自带该分类的图标；标签组前放一枚 tags 组图标，不写“分类 / 标签”文字
+.post-taxonomies {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-1) var(--space-5);
+  font-size: 0.875rem;
+}
+
+.post-taxonomies-group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+
+  // 组图标（标签）与链接内的分类图标共用同一档样式
+  i {
+    color: var(--color-over-hero-soft);
+    font-size: 0.8125rem;
+    opacity: .8;
+  }
+}
+
+.post-category,
+.post-tag {
+  display: inline;
+  padding: 0;
+  background: none;
+  border-radius: 0;
+  color: var(--color-over-hero-soft);
+  font-size: inherit;
+  line-height: inherit;
+  transition: color var(--duration-fast) var(--ease);
+
+  &:hover {
+    color: var(--color-over-hero);
+    text-decoration: underline;
+  }
+}
+
+// 图标与分类名的间距比组间距（--space-2）小一档，多分类并排时仍能分清分组
+.post-category {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+// --- 正文与侧栏 ---
+
+// 大图与下方两栏之间的呼吸
+.post-page .layout {
+  padding-top: var(--space-6);
+}
+
+// 正文卡片：与侧栏卡同一套白面 / 阴影 / 圆角，不再平铺在页面底色上。
+// 宽度跟首页文章列表的主栏一致：容器宽 - 左右内边距 - 栏间距 - 侧栏
+.post-page .post-content {
+  max-width: calc(var(--container-width) - var(--space-5) * 2 - var(--space-5) - var(--sidebar-width));
+  margin: 0 auto;
+  padding: var(--space-6);
+  background: var(--color-elevated);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+// ---------------------------------------------------------------------------
+// 移动端：正文卡内外边距收紧（DESIGN.md §8.3 / §8.9）
+//
+// 头图高度由 --post-hero-height 的 320px 下限统一抬高（§8.1）。
+// 平板卡片内边距 32 → 24；手机再把容器左右留白与卡片内边距一起收到 16，
+// 同样的字号下每行多出约 3 个汉字，阅读时不用频繁扫窄列。
+//
+// 大图与卡片之间的上间距沿用 .post-page .layout 的基础值 --space-6（32px）：
+// 底部浪花高 44px，24px 会贴进波浪的视觉范围；32px 有缓冲又不至于留出大灰带。
+// ---------------------------------------------------------------------------
+
+@media (max-width: 768px) {
+  .post-page .post-content {
+    padding: var(--space-5);
+  }
+}
+
+@media (max-width: 560px) {
+  .post-page > .container {
+    // 只改左右。不能用 padding 简写：它会把上面 ≤768px 设置的
+    // padding-top（--space-7，避开浪花）一并重置为 0
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+  }
+
+  .post-page .post-content {
+    padding: var(--space-4);
+  }
+}
+
+// --- 文章末尾信息卡（§8.6） ---
+
+// 内嵌在正文卡片末尾的浅色面板：参考 inaline.net 的 .article-meta-info：
+// 内边距 20px、标题 16px/600、链接行 14px 且下方留 12px、
+// 标签 12px muted、值 14px 正文色
+.article-meta {
+  position: relative;
+  // 右上角水印越出卡片的部分裁掉，只留卡片内的半枚徽标
+  overflow: hidden;
+  // 只留与正文之间的上外边距；左右 / 底部由 .post-content 的内边距兜住
+  margin: var(--space-4) 0 0;
+  padding: calc(var(--space-4) + var(--space-1));
+  background: var(--color-bg);
+  border-radius: var(--radius-md);
+}
+
+// 右上角 CC 徽标水印：比卡片底色（--color-bg）更灰一档，铺在文字下方。
+// 放大后略微移出上 / 右边缘，再由卡片的 overflow: hidden 裁成贴角的半枚
+.article-meta-logo {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 12rem;
+  height: 12rem;
+  transform: translate(15%, -15%);
+  color: var(--color-border);
+  pointer-events: none;
+}
+
+// 文字层抬到水印之上（绝对定位元素默认会盖住行内文字）
+.article-meta > :not(.article-meta-logo) {
+  position: relative;
+  z-index: 1;
+}
+
+.article-meta-title {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+// 图标与链接并排：链接允许收缩，长 URL 才会在卡片内折行而不是把行撑宽
+.article-meta-url {
+  display: flex;
+  // 与 inline 布局一致：图标和链接第一行按基线对齐；
+  // 用 flex-start 会让图标贴着行盒顶部，看起来偏高
+  align-items: baseline;
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.article-meta-url a {
+  min-width: 0;
+}
+
+// 链接图标独立于 <a>：长 URL 折行时图标留在行首，也不跟着悬停胶囊变色
+.article-meta-link-icon {
+  flex: none;
+  margin-right: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: 0.875em;
+  opacity: .7;
+}
+
+// 无分割线：与参考站一致，标题 / 链接与统计区之间只靠间距分层
+.article-meta-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.article-meta-stat {
+  min-width: 0;
+}
+
+.article-meta-label {
+  margin: 0 0 var(--space-1);
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.article-meta-value {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 768px) {
+  .article-meta-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+// --- 上一篇 / 下一篇（§8.7） ---
+
+// 信息卡之后的整图卡片：左上一篇、右下一篇，只有一边时整行铺满。
+// 视觉语言沿用首页轮播图（§7.10）：照片铺满 + 白字压底，
+// 悬停放大 / 模糊也取同一档，两处"照片卡"读起来是同一套交互。
+.post-nav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin-top: var(--space-5);
+}
+
+// 相邻文章只剩一边时，唯一的一张卡铺满整行
+.post-nav--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.post-nav-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  // 文字压底，上方留给照片；两张卡等高
+  justify-content: flex-end;
+  min-height: 140px;
+  overflow: hidden;
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  // 图片解码前的兜底底色，避免闪白
+  background: var(--color-surface);
+  // 全局 a:hover 会转主题色，压在照片上的文字必须显式锁回白色（§2.2）
+  color: var(--color-over-hero);
+
+  &:hover {
+    color: var(--color-over-hero);
+  }
+}
+
+// 背景缩略图只负责悬停反馈；没有换片动画，不需要轮播图那样的两层结构
+.post-nav-bg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--duration-base) var(--ease),
+              filter var(--duration-base) var(--ease);
+}
+
+// 与轮播图当前页同一档：放大 1.04 + 模糊 2px。
+// 模糊只作用在照片层，标题仍是清晰的
+.post-nav-card:hover .post-nav-bg,
+.post-nav-card:focus-visible .post-nav-bg {
+  transform: scale(1.04);
+  filter: blur(2px);
+}
+
+// 键盘焦点：整卡是一条链接，描边代替鼠标的悬停反馈
+.post-nav-card:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+// 整卡统一压暗：不用渐变，照片与文字处在同一层遮罩下，
+// 白字无论落在缩略图哪个位置都可读
+.post-nav-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--post-nav-scrim);
+  pointer-events: none;
+}
+
+.post-nav-body {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+// 下一篇靠右：方向与卡片位置一致，整套导航左右相向
+.post-nav-card--next {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.post-nav-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-over-hero-soft);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+
+  i {
+    font-size: 0.75rem;
+  }
+}
+
+.post-nav-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  line-clamp: 2;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  color: var(--color-over-hero);
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+// 窄屏放不下两张横卡时改为上下排列，文字方向保持不变
+@media (max-width: 768px) {
+  .post-nav {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// --- 减少动态效果 ---
+
+@media (prefers-reduced-motion: reduce) {
+  .post-category,
+  .post-tag {
+    transition: none;
+  }
+
+  .post-nav-bg {
+    transition: none;
+  }
+
+  // 悬停缩放 / 模糊会让人以为画面在动，照片保持静止
+  .post-nav-card:hover .post-nav-bg,
+  .post-nav-card:focus-visible .post-nav-bg {
+    transform: none;
+    filter: none;
+  }
+}

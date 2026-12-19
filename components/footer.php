@@ -1,0 +1,106 @@
+<?php
+/**
+ * 页脚六行（对应 Hugo partials/footer.html）
+ */
+if (!defined('__TYPECHO_ROOT_DIR__')) exit;
+
+$page = $vars['page'];
+$f = begonia_config('footer', []);
+$site = begonia_config('site', []);
+$year = (int)date('Y');
+
+$coverURLs = [];
+if (!empty($page['show_footer_cover'])) {
+    $coverURLs = begonia_cover_pool();
+}
+
+$footerClass = 'site-footer' . (!empty($page['footer_plain']) ? ' site-footer--plain' : '');
+
+$siteStats = [
+    'today_visitors' => 0,
+    'today_views'    => 0,
+    'total_visitors' => 0,
+    'total_views'    => 0,
+];
+if (!empty($f['stats'])) {
+    try {
+        $siteStats = begonia_stats_summary();
+    } catch (\Throwable $e) {
+        // 统计表不可用时不影响页面渲染，由前端脚本稍后重试
+    }
+}
+?>
+<footer class="<?php echo $footerClass; ?>"<?php if ($coverURLs): ?> data-footer-covers="<?php echo begonia_attr(implode(' ', $coverURLs)); ?>"<?php endif; ?>>
+  <div class="container">
+
+<?php
+$filings = [];
+foreach (($f['filings'] ?? []) as $item) {
+    if (!empty($item['text'])) {
+        $filings[] = $item;
+    }
+}
+if ($filings):
+?>
+    <p class="footer-line">
+<?php foreach ($filings as $i => $item): ?>
+<?php if ($i): ?><span class="footer-sep">|</span><?php endif; ?>
+<?php begonia_component('footer-link.php', ['text' => $item['text'], 'url' => $item['url'] ?? '']); ?>
+<?php endforeach; ?>
+    </p>
+<?php endif; ?>
+
+<?php if (!empty($f['powered_by'])): ?>
+    <p class="footer-line">
+      Powered by <a class="footer-link" href="https://typecho.org/" target="_blank" rel="noopener">Typecho</a>
+      &amp; theme <a class="footer-link" href="https://github.com/Inaline/typecho-theme-begonia" target="_blank" rel="noopener">begonia</a>
+    </p>
+<?php endif; ?>
+
+<?php if (!empty($f['stats'])): ?>
+    <p class="footer-line">
+      <span class="footer-stat">今日访客: <span class="footer-num" data-footer-stat="today-visitors"><?php echo begonia_format_number($siteStats['today_visitors'], false); ?></span></span>
+      <span class="footer-sep">|</span>
+      <span class="footer-stat">今日访问: <span class="footer-num" data-footer-stat="today-views"><?php echo begonia_format_number($siteStats['today_views'], false); ?></span></span>
+      <span class="footer-sep">|</span>
+      <span class="footer-stat">累计访客: <span class="footer-num" data-footer-stat="total-visitors"><?php echo begonia_format_number($siteStats['total_visitors'], false); ?></span></span>
+      <span class="footer-sep">|</span>
+      <span class="footer-stat">累计访问: <span class="footer-num" data-footer-stat="total-views"><?php echo begonia_format_number($siteStats['total_views'], false); ?></span></span>
+    </p>
+<?php endif; ?>
+
+<?php if (!empty($f['since'])):
+    $start = strtotime((string)$f['since']);
+    if ($start === false) {
+        $start = time();
+    }
+    $elapsed = time() - $start;
+    if ($elapsed < 0) {
+        $elapsed = 0;
+    }
+?>
+    <p class="footer-line" data-uptime-start="<?php echo (int)$start; ?>">
+      本站已流畅运行
+      <span class="footer-num" data-uptime-part="days"><?php echo intdiv($elapsed, 86400); ?></span> 天
+      <span class="footer-num" data-uptime-part="hours"><?php echo intdiv($elapsed % 86400, 3600); ?></span> 小时
+      <span class="footer-num" data-uptime-part="minutes"><?php echo intdiv($elapsed % 3600, 60); ?></span> 分
+      <span class="footer-num" data-uptime-part="seconds"><?php echo $elapsed % 60; ?></span> 秒
+    </p>
+<?php endif; ?>
+
+<?php if (!empty($f['links'])): ?>
+    <p class="footer-line">
+<?php foreach ($f['links'] as $i => $item): ?>
+<?php if ($i): ?><span class="footer-sep">|</span><?php endif; ?>
+<?php begonia_component('footer-link.php', ['text' => $item['name'], 'url' => $item['url'] ?? '']); ?>
+<?php endforeach; ?>
+    </p>
+<?php endif; ?>
+
+    <p class="footer-line">
+      Copyright <?php echo (!empty($f['copyright_since']) && (int)$f['copyright_since'] < $year) ? (int)$f['copyright_since'] . '-' : ''; ?><?php echo $year; ?>
+      <a class="footer-link footer-site" href="<?php echo begonia_attr($site['base_url'] ?? '/'); ?>"><?php echo begonia_e($site['title'] ?? ''); ?></a>. All Rights Reserved.
+    </p>
+
+  </div>
+</footer>

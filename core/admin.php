@@ -1,0 +1,359 @@
+<?php
+/**
+ * Begonia 后台管理扩展
+ *
+ * Typecho 主题的 functions.php 不会在普通后台页面加载，因此这里在 options 的
+ * `plugins` 中注册指向 `Widget\Themes\Config::isExists` 的回调：
+ *  - admin/common.php 的 begin Hook：后台请求内加载主题，注入菜单并接管自定义后台页
+ *  - index.php 的 begin Hook：前台请求在 Router::dispatch() 前加载主题，供 /api/* 路由提前接管
+ * 这些回调都不会写入 activated，也不影响其它插件。
+ */
+
+if (!defined('__TYPECHO_ROOT_DIR__')) exit;
+
+/**
+ * 主题启动入口（由 core/core.php 调用）
+ */
+function begonia_admin_boot()
+{
+    begonia_ensure_boot_hooks();
+
+    if (!defined('__TYPECHO_ADMIN__')) {
+        return;
+    }
+
+    // 本请求内注册后台 Hook
+    \Typecho\Plugin::factory('admin/menu.php')->navBar = 'begonia_admin_menu_navbar';
+    \Typecho\Plugin::factory('admin/header.php')->header = 'begonia_admin_header';
+
+    begonia_admin_dispatch();
+}
+
+/**
+ * 确保主题引导 Hook 已持久化到 Typecho 的 plugins 选项
+ *
+ * 增补两个指向 `Widget\Themes\Config::isExists` 的回调：
+ *   - admin/common.php:begin  后台请求加载主题 functions.php
+ *   - index.php:begin         前台请求在 Router::dispatch() 前加载，供 /api/* 路由提前接管
+ * 只增补 handles，不写入 activated，也不影响其它插件。
+ */
+function begonia_ensure_boot_hooks()
+{
+    $components = ['admin/common.php:begin', 'index.php:begin'];
+    $callback = ['\\Widget\\Themes\\Config', 'isExists'];
+
+    $export = \Typecho\Plugin::export();
+    $missing = [];
+    foreach ($components as $component) {
+        $found = false;
+        if (!empty($export['handles'][$component]) && is_array($export['handles'][$component])) {
+            foreach ($export['handles'][$component] as $existing) {
+                if ($existing === $callback) {
+                    $found = true;
+                    break;
+                }
+            }
+        }
+        if (!$found) {
+            $missing[] = $component;
+        }
+    }
+    if (!$missing) {
+        return;
+    }
+
+    $db = \Typecho\Db::get();
+    $row = $db->fetchRow(
+        $db->select('value')
+            ->from('table.options')
+            ->where('name = ?', 'plugins')
+            ->where('user = ?', 0)
+            ->limit(1)
+    );
+
+    $plugins = [];
+    if (!empty($row['value'])) {
+        $value = $row['value'];
+        $isSerialized = strpos($value, 'a:') === 0 || $value === 'b:0;';
+        $decoded = $isSerialized ? @unserialize($value) : json_decode($value, true);
+        if (is_array($decoded)) {
+            $plugins = $decoded;
+        }
+    }
+
+    if (empty($plugins['activated']) || !is_array($plugins['activated'])) {
+        $plugins['activated'] = [];
+    }
+    if (empty($plugins['handles']) || !is_array($plugins['handles'])) {
+        $plugins['handles'] = [];
+    }
+
+    foreach ($missing as $component) {
+        if (empty($plugins['handles'][$component]) || !is_array($plugins['handles'][$component])) {
+            $plugins['handles'][$component] = [];
+        }
+        $exists = false;
+        foreach ($plugins['handles'][$component] as $existing) {
+            if ($existing === $callback) {
+                $exists = true;
+                break;
+            }
+        }
+        if (!$exists) {
+            $plugins['handles'][$component][] = $callback;
+        }
+    }
+
+    $json = json_encode($plugins, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if ($row) {
+        $db->query(
+            $db->update('table.options')
+                ->rows(['value' => $json])
+                ->where('name = ?', 'plugins')
+                ->where('user = ?', 0)
+        );
+    } else {
+        $db->query(
+            $db->insert('table.options')->rows([
+                'name'  => 'plugins',
+                'user'  => 0,
+                'value' => $json,
+            ])
+        );
+    }
+}
+
+/**
+ * 后台页面路由表（`?__begonia=<key>`）
+ *
+ * @return array<string, array{label: string, handler: string}>
+ */
+function begonia_admin_routes()
+{
+    return [
+        'settings' => [
+            'label'   => '主题设置',
+            'handler' => 'begonia_admin_handle_settings',
+        ],
+    ];
+}
+
+/**
+ * 当前请求的 Begonia 后台路由
+ *
+ * @return string|null
+ */
+function begonia_admin_current_route()
+{
+    $route = \Typecho\Request::getInstance()->get('__begonia');
+    return is_string($route) && $route !== '' ? $route : null;
+}
+
+/**
+ * 生成 Begonia 后台路由地址
+ *
+ * @param string $route
+ * @return string
+ */
+function begonia_admin_route_url($route)
+{
+    return \Widget\Options::alloc()->adminUrl('extending.php?__begonia=' . rawurlencode((string)$route), true);
+}
+
+/**
+ * 拦截并处理 Begonia 自定义后台页面
+ */
+function begonia_admin_dispatch()
+{
+    if (!defined('__TYPECHO_ADMIN__')) {
+        return;
+    }
+
+    $route = begonia_admin_current_route();
+    if ($route === null) {
+        return;
+    }
+
+    $routes = begonia_admin_routes();
+    if (!isset($routes[$route])) {
+        return;
+    }
+
+    $handler = $routes[$route]['handler'] ?? '';
+    if (is_string($handler) && is_callable($handler)) {
+        call_user_func($handler);
+    }
+}
+
+/**
+ * admin/header.php 的 header 过滤 Hook：追加后台样式与分类编辑页脚本
+ *
+ * @param string $header
+ * @param string|null $unused
+ * @return string
+ */
+function begonia_admin_header($header, $unused = null)
+{
+    $user = \Widget\User::alloc();
+    $isAdministrator = $user->pass('administrator', true);
+    $isCategoryPage = begonia_admin_is_page('category.php');
+    $canEditCategory = $isCategoryPage && $user->pass('editor', true);
+
+    if (!$isAdministrator && !$canEditCategory) {
+        return $header;
+    }
+
+    $url = begonia_admin_asset_url('admin.css');
+    $header .= "\n" . '<link rel="stylesheet" href="' . begonia_attr($url) . '">';
+
+    $isSettings = $isAdministrator && begonia_admin_current_route() === 'settings';
+    if ($isSettings || $canEditCategory) {
+        $header .= "\n" . '<link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/font-awesome/6.7.2/css/all.min.css">';
+    }
+
+    if ($canEditCategory) {
+        $config = [
+            'icons'       => begonia_theme_icon_suggestions(),
+            'defaultIcon' => 'fa-regular fa-folder',
+        ];
+        $json = json_encode(
+            $config,
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+            | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+            | JSON_INVALID_UTF8_SUBSTITUTE
+        );
+        $header .= "\n" . '<script>window.begoniaCategoryFields = ' . $json . ';</script>';
+        $scriptUrl = begonia_admin_asset_url('category-fields.js');
+        $header .= "\n" . '<script src="' . begonia_attr($scriptUrl) . '" defer></script>';
+    }
+
+    return $header;
+}
+
+/**
+ * 当前后台请求是否为指定入口文件（如 category.php）
+ *
+ * @param string $file
+ * @return bool
+ */
+function begonia_admin_is_page($file)
+{
+    $script = isset($_SERVER['SCRIPT_NAME']) ? (string)$_SERVER['SCRIPT_NAME'] : '';
+    if ($script === '') {
+        $script = isset($_SERVER['PHP_SELF']) ? (string)$_SERVER['PHP_SELF'] : '';
+    }
+    return $script !== '' && basename($script) === $file;
+}
+
+/**
+ * 后台静态资源地址（带文件修改时间作为缓存戳）
+ *
+ * @param string $path 相对 admin/ 的文件路径
+ * @return string
+ */
+function begonia_admin_asset_url($path)
+{
+    $relative = 'admin/' . ltrim((string)$path, '/');
+    $url = begonia_theme_url($relative);
+    $file = BEGONIA_DIR . '/' . $relative;
+    $version = @filemtime($file);
+    if (!$version && defined('BEGONIA_VERSION')) {
+        $version = BEGONIA_VERSION;
+    }
+    if ($version) {
+        $url .= '?v=' . rawurlencode((string)$version);
+    }
+    return $url;
+}
+
+/**
+ * admin/menu.php 的 navBar Hook：通过 HTML 注入后台顶部菜单大项
+ *
+ * navBar 位于 `<li class="operate">` 内部，这里闭合原 li、插入 Begonia 菜单后重新打开
+ * operate，让用户区仍留在最右侧；空的原始 operate 由上面的 CSS 隐藏。
+ */
+function begonia_admin_menu_navbar()
+{
+    $user = \Widget\User::alloc();
+    if (!$user->pass('administrator', true)) {
+        return;
+    }
+
+    $routes = begonia_admin_routes();
+    if (!$routes) {
+        return;
+    }
+
+    $current = begonia_admin_current_route();
+    $activeParent = $current !== null && isset($routes[$current]);
+    $firstRoute = (string)array_key_first($routes);
+    $firstUrl = begonia_admin_route_url($firstRoute);
+    ?>
+</li>
+<li class="begonia-admin<?php echo $activeParent ? ' focus' : ''; ?>"><a href="<?php echo begonia_attr($firstUrl); ?>">Begonia</a><menu>
+<?php foreach ($routes as $key => $route): ?>
+<li<?php echo $current === $key ? ' class="focus"' : ''; ?>><a href="<?php echo begonia_attr(begonia_admin_route_url($key)); ?>"><?php echo begonia_e($route['label']); ?></a></li>
+<?php endforeach; ?>
+</menu></li>
+<li class="operate">
+<?php
+}
+
+/**
+ * 自定义后台页面不在 Typecho 内置菜单中，重置菜单的当前项状态
+ *
+ * 否则 Menu 会保留 currentParent = 1 / currentChild = 0 的默认值，把「控制台 → 概要」
+ * 误判为当前项（高亮且链接被替换为当前地址）。
+ *
+ * @param \Widget\Menu $menu
+ */
+function begonia_admin_reset_menu_state($menu)
+{
+    try {
+        $ref = new \ReflectionClass($menu);
+        $states = ['currentParent' => 0, 'currentChild' => -1];
+        foreach ($states as $name => $value) {
+            if ($ref->hasProperty($name)) {
+                $property = $ref->getProperty($name);
+                $property->setAccessible(true);
+                $property->setValue($menu, $value);
+            }
+        }
+    } catch (\Throwable $e) {
+        // 兼容性回退：保持 Typecho 默认菜单状态
+    }
+}
+
+/**
+ * 处理「主题设置」页面：权限校验、保存提交、渲染页面
+ */
+function begonia_admin_handle_settings()
+{
+    $options = \Widget\Options::alloc();
+    $user = \Widget\User::alloc();
+    $security = \Widget\Security::alloc();
+    $menu = \Widget\Menu::alloc();
+    $request = $options->request;
+    $response = $options->response;
+
+    $user->pass('administrator');
+    begonia_admin_reset_menu_state($menu);
+
+    if ($request->isPost()) {
+        $security->protect();
+        $values = begonia_theme_config_read_request($request);
+        begonia_theme_config_save($values);
+        \Widget\Notice::alloc()->set('主题设置已经保存', 'success');
+        $response->redirect(begonia_admin_route_url('settings'));
+    }
+
+    $menu->title = '主题设置';
+    $menu->addLink = null;
+
+    $schema = begonia_theme_config_schema();
+    $values = begonia_theme_config_values();
+    $formAction = $security->getAdminUrl('extending.php?__begonia=settings');
+
+    require BEGONIA_DIR . '/admin/theme-settings.php';
+    exit;
+}
