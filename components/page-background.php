@@ -10,13 +10,14 @@ $covers = begonia_cover_pool();
 
 $initial = 0;
 $random = false;
-$initialSetting = begonia_config('hero.initial_cover', '');
-if ($covers && $initialSetting) {
-    if ($initialSetting === 'random') {
+$initialSetting = trim((string)begonia_config('hero.initial_cover', ''));
+if ($covers) {
+    if ($initialSetting === '' || $initialSetting === 'random') {
+        // 留空或填写 random 时，每次打开随机显示一张封面
         $random = true;
         $initial = random_int(0, count($covers) - 1);
     } else {
-        $want = ltrim((string)$initialSetting, '/');
+        $want = ltrim($initialSetting, '/');
         foreach ($covers as $i => $img) {
             if (ltrim((string)$img, '/') === $want) {
                 $initial = $i;

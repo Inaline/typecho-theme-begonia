@@ -37,6 +37,22 @@ function begonia_theme_config_cast($raw, array $field)
             return $value < $min ? $min : $value;
         case 'menu':
             return begonia_theme_menu_normalize($raw);
+        case 'carousel':
+            return begonia_theme_carousel_normalize($raw);
+        case 'socials':
+            return begonia_theme_socials_normalize($raw);
+        case 'role_labels':
+            if (!is_array($raw)) {
+                return [];
+            }
+            $labels = [];
+            foreach ($raw as $role => $label) {
+                if (!is_string($role)) {
+                    continue;
+                }
+                $labels[$role] = is_scalar($label) ? trim((string)$label) : '';
+            }
+            return $labels;
         default:
             return is_array($raw) ? '' : trim((string)$raw);
     }
@@ -88,7 +104,7 @@ function begonia_theme_config_overlay(array $config)
         return $config;
     }
 
-    foreach (begonia_theme_config_fields() as $key => $field) {
+    foreach (begonia_theme_config_option_fields() as $key => $field) {
         if (!isset($options->$key)) {
             continue;
         }
@@ -97,6 +113,20 @@ function begonia_theme_config_overlay(array $config)
     }
 
     return $config;
+}
+
+/**
+ * 保存在 theme:begonia 中的全部字段（主题设置 + 功能设置）
+ *
+ * @return array<string, array<string, mixed>>
+ */
+function begonia_theme_config_option_fields()
+{
+    $fields = begonia_theme_config_fields();
+    if (function_exists('begonia_feature_config_option_fields')) {
+        $fields = array_merge($fields, begonia_feature_config_option_fields());
+    }
+    return $fields;
 }
 
 /**
@@ -159,7 +189,7 @@ function begonia_theme_config_save(array $values)
         }
     }
 
-    $fields = begonia_theme_config_fields();
+    $fields = begonia_theme_config_option_fields();
     // 清理已从 schema 移除的旧字段
     $stored = array_intersect_key($stored, $fields);
 

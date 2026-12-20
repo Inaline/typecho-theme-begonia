@@ -117,6 +117,46 @@ function begonia_query_collect_posts(array $args = [])
 }
 
 /**
+ * 解析每页条数参数（默认取 Typecho pageSize 设置，其次主题分页配置）
+ */
+function begonia_query_page_size(array $args = [])
+{
+    $pageSize = isset($args['page_size']) ? (int)$args['page_size'] : 0;
+    if ($pageSize <= 0) {
+        $pageSize = (int)begonia_option('pageSize', 0);
+    }
+    if ($pageSize <= 0) {
+        $pageSize = (int)begonia_config('pagination.page_size', 10);
+    }
+    if ($pageSize <= 0) {
+        $pageSize = 10;
+    }
+    return $pageSize;
+}
+
+/**
+ * 对已排序的条目列表分页
+ *
+ * @return array{items: array, total: int, page: int, page_size: int, total_pages: int}
+ */
+function begonia_query_paginate_items(array $items, array $args = [])
+{
+    $pageSize = begonia_query_page_size($args);
+    $total = count($items);
+    $totalPages = max(1, (int)ceil($total / $pageSize));
+    $page = max(1, (int)($args['page'] ?? 1));
+    $offset = ($page - 1) * $pageSize;
+
+    return [
+        'items'       => array_slice($items, $offset, $pageSize),
+        'total'       => $total,
+        'page'        => $page,
+        'page_size'   => $pageSize,
+        'total_pages' => $totalPages,
+    ];
+}
+
+/**
  * 分页查询文章
  *
  * 参数：
@@ -132,29 +172,80 @@ function begonia_query_collect_posts(array $args = [])
  */
 function begonia_query_posts(array $args = [])
 {
-    $posts = begonia_query_collect_posts($args);
-
-    $pageSize = isset($args['page_size']) ? (int)$args['page_size'] : 0;
-    if ($pageSize <= 0) {
-        $pageSize = (int)begonia_option('pageSize', 0);
-    }
-    if ($pageSize <= 0) {
-        $pageSize = (int)begonia_config('pagination.page_size', 10);
-    }
-    if ($pageSize <= 0) {
-        $pageSize = 10;
-    }
-    $total = count($posts);
-    $totalPages = max(1, (int)ceil($total / $pageSize));
-    $page = max(1, (int)($args['page'] ?? 1));
-    $offset = ($page - 1) * $pageSize;
-
+    $result = begonia_query_paginate_items(begonia_query_collect_posts($args), $args);
     return [
-        'posts'       => array_slice($posts, $offset, $pageSize),
-        'total'       => $total,
-        'page'        => $page,
-        'page_size'   => $pageSize,
-        'total_pages' => $totalPages,
+        'posts'       => $result['items'],
+        'total'       => $result['total'],
+        'page'        => $result['page'],
+        'page_size'   => $result['page_size'],
+        'total_pages' => $result['total_pages'],
+    ];
+}
+
+/**
+ * 取全部已发布动态（type=moment，按发布时间倒序）
+ */
+function begonia_query_collect_moments()
+{
+    $moments = [];
+    foreach (begonia_query_all_posts() as $post) {
+        if (($post['type'] ?? 'post') === 'moment') {
+            $moments[] = $post;
+        }
+    }
+    usort($moments, function ($a, $b) {
+        if ($a['created'] !== $b['created']) {
+            return $b['created'] <=> $a['created'];
+        }
+        return $b['cid'] <=> $a['cid'];
+    });
+    return $moments;
+}
+
+/**
+ * 把规范化文章转换为单条动态组件使用的结构
+ */
+function begonia_query_moment_item(array $post)
+{
+    $dt = begonia_timestamp_datetime((int)($post['created'] ?? time()));
+    $title = trim((string)($post['title'] ?? ''));
+    if ($title === '') {
+        $title = $dt->format('Y-m-d H:i') . ' 的动态';
+    }
+    $columns = (int)($post['columns'] ?? 3);
+    if ($columns !== 2) {
+        $columns = 3;
+    }
+    return [
+        'cid'          => (int)($post['cid'] ?? 0),
+        'slug'         => (string)($post['slug'] ?? ''),
+        'title'        => $title,
+        'date'         => (string)($post['date'] ?? ''),
+        'date_text'    => $dt->format('Y-m-d H:i'),
+        'url'          => (string)($post['url'] ?? ''),
+        'content_html' => (string)($post['body_html'] ?? ''),
+        'images'       => isset($post['images']) && is_array($post['images']) ? $post['images'] : [],
+        'columns'      => $columns,
+        'comments_num' => (int)($post['comments_num'] ?? 0),
+    ];
+}
+
+/**
+ * 分页查询动态列表（按发布时间倒序）
+ *
+ * 参数：page 当前页（默认 1）、page_size 每页条数
+ * 返回：moments / total / page / page_size / total_pages
+ */
+function begonia_query_moments(array $args = [])
+{
+    $result = begonia_query_paginate_items(begonia_query_collect_moments(), $args);
+    $moments = array_map('begonia_query_moment_item', $result['items']);
+    return [
+        'moments'     => $moments,
+        'total'       => $result['total'],
+        'page'        => $result['page'],
+        'page_size'   => $result['page_size'],
+        'total_pages' => $result['total_pages'],
     ];
 }
 
@@ -217,6 +308,38 @@ function begonia_query_post_by_cid($cid)
         $row = null;
     }
     return $row ? begonia_query_normalize_row($row) : null;
+}
+
+/**
+ * 按 cid 查找已发布的动态（仅 type=moment，用于说说详情专属路由）
+ */
+function begonia_query_published_moment_by_cid($cid)
+{
+    $cid = (int)$cid;
+    if ($cid <= 0) {
+        return null;
+    }
+    $options = begonia_options();
+    $now = $options ? (int)$options->time : time();
+    try {
+        $db = begonia_db();
+        $row = $db->fetchRow($db->select()->from('table.contents')
+            ->where('table.contents.cid = ?', $cid)
+            ->where('table.contents.type = ?', 'post')
+            ->where('table.contents.status = ?', 'publish')
+            ->where('table.contents.created < ?', $now)
+            ->limit(1));
+    } catch (\Throwable $e) {
+        $row = null;
+    }
+    if (!$row) {
+        return null;
+    }
+    $post = begonia_query_normalize_row($row);
+    if (($post['type'] ?? 'post') !== 'moment') {
+        return null;
+    }
+    return $post;
 }
 
 /**

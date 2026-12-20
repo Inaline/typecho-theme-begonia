@@ -87,10 +87,25 @@ function begonia_query_normalize_post(array $row, array $fields, array $relation
     $title = html_entity_decode((string)$row['title'], ENT_QUOTES | ENT_HTML5, 'UTF-8');
     $isProtected = isset($row['password']) && trim((string)$row['password']) !== '';
 
+    $postType = isset($fields['type']) ? trim((string)$fields['type']) : '';
+    if ($postType === '') {
+        $postType = 'post';
+    }
+
     // 正文渲染（与 Typecho 内容输出口径一致：Markdown 或自动段落）
     $text = (string)($row['text'] ?? '');
     $isMarkdown = strpos($text, '<!--markdown-->') === 0;
     $source = $isMarkdown ? substr($text, 15) : $text;
+    $momentImages = [];
+    $momentColumns = 3;
+    if ($postType === 'moment' && !$isProtected) {
+        // 动态配图配置以 %%JSON%% 标记追加在正文末尾，渲染前拆出，避免作为正文显示
+        list($source, $momentConfig) = begonia_moment_split_text($source);
+        if ($momentConfig !== null) {
+            $momentImages = $momentConfig['images'];
+            $momentColumns = $momentConfig['columns'];
+        }
+    }
     $headings = [];
     if ($isProtected) {
         // 密码保护文章：查询层不提前输出正文，避免在列表 / meta 中泄露
@@ -134,11 +149,6 @@ function begonia_query_normalize_post(array $row, array $fields, array $relation
         $cover = '/' . $cover;
     }
 
-    $postType = isset($fields['type']) ? trim((string)$fields['type']) : '';
-    if ($postType === '') {
-        $postType = 'post';
-    }
-
     $pinnedRaw = isset($fields['pinned']) ? strtolower(trim((string)$fields['pinned'])) : '';
     $pinned = in_array($pinnedRaw, ['1', 'true', 'yes', 'on', '是'], true);
 
@@ -168,6 +178,8 @@ function begonia_query_normalize_post(array $row, array $fields, array $relation
     $categoryTerms = [];
     $tags = [];
     $tagTerms = [];
+    $firstCategoryMid = 0;
+    $firstCategorySlug = '';
     foreach ($relations as $meta) {
         $type = $meta['type'] ?? '';
         $path = begonia_query_meta_path($meta);
@@ -178,6 +190,10 @@ function begonia_query_normalize_post(array $row, array $fields, array $relation
             $metaInfo = begonia_query_category_meta($description);
             $description = $metaInfo['description'];
             $icon = $metaInfo['icon'] !== '' ? $metaInfo['icon'] : 'fa-regular fa-folder';
+            if ($firstCategoryMid === 0) {
+                $firstCategoryMid = (int)($meta['mid'] ?? 0);
+                $firstCategorySlug = (string)($meta['slug'] ?? '');
+            }
         }
         $term = [
             'mid'       => (int)$meta['mid'],
@@ -200,10 +216,45 @@ function begonia_query_normalize_post(array $row, array $fields, array $relation
     }
 
     $path = '';
-    try {
-        $path = \Typecho\Router::url('post', $row);
-    } catch (\Throwable $e) {
-        $path = '';
+    $rowType = (string)($row['type'] ?? 'post');
+    if ($postType === 'moment' && $cid > 0) {
+        // 动态只通过「功能设置 → 永久链接」配置的详情路由访问
+        $path = function_exists('begonia_moment_url_path')
+            ? begonia_moment_url_path($cid, $created)
+            : '/moments/' . $cid . '.html';
+    } elseif ($rowType === 'page') {
+        $pageParams = function_exists('begonia_query_page_router_params')
+            ? begonia_query_page_router_params($row)
+            : $row;
+        try {
+            $path = \Typecho\Router::url('page', $pageParams);
+        } catch (\Throwable $e) {
+            $path = '';
+        }
+        if (!$path || $path === '#') {
+            $path = '/' . ltrim((string)($row['slug'] ?? ''), '/');
+        }
+    } else {
+        $postParams = [
+            'cid'       => (string)$cid,
+            'slug'      => urlencode((string)($row['slug'] ?? '')),
+            'category'  => $firstCategorySlug !== '' ? urlencode($firstCategorySlug) : '',
+            'directory' => '',
+            'year'      => $dt->format('Y'),
+            'month'     => $dt->format('m'),
+            'day'       => $dt->format('d'),
+        ];
+        if ($firstCategoryMid > 0 && function_exists('begonia_query_category_slug_chain')) {
+            $chain = begonia_query_category_slug_chain($firstCategoryMid);
+            if ($chain) {
+                $postParams['directory'] = implode('/', array_map('urlencode', $chain));
+            }
+        }
+        try {
+            $path = \Typecho\Router::url('post', $postParams);
+        } catch (\Throwable $e) {
+            $path = '';
+        }
     }
     if (!$path || $path === '#') {
         $path = '';
@@ -232,6 +283,8 @@ function begonia_query_normalize_post(array $row, array $fields, array $relation
         'tag_terms'      => $tagTerms,
         'pinned'         => $pinned,
         'type'           => $postType,
+        'images'         => $momentImages,
+        'columns'        => $momentColumns,
         'chars'          => $chars,
         'minutes'        => $minutes,
         'words'          => $words,

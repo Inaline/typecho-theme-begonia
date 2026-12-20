@@ -145,14 +145,14 @@
         iconInput.className = 'w-100';
         iconInput.setAttribute('list', 'begonia-category-icon-list');
         iconInput.setAttribute('autocomplete', 'off');
-        iconInput.placeholder = defaultIcon;
+        iconInput.placeholder = '选择图标';
         iconInput.value = initial.icon;
 
         iconRow.appendChild(iconPreview);
         iconRow.appendChild(iconInput);
 
         var iconHelp = createElement('p', 'description');
-        iconHelp.textContent = 'Font Awesome 图标类名，如 fa-solid fa-code；留空使用默认文件夹图标。';
+        iconHelp.textContent = '从候选列表中选择图标，或填写图标名称；留空时使用默认图标。';
 
         iconItem.appendChild(iconLabel);
         iconItem.appendChild(iconRow);
@@ -175,7 +175,7 @@
         descInput.value = initial.description;
 
         var descHelp = createElement('p', 'description');
-        descHelp.textContent = '显示在分类词条页标题下方，并作为页面 meta 描述；留空时使用站点简介。图标与简介以 JSON 存储在 Typecho 分类描述字段中（上限 150 字符，超出时保存会截断简介）。';
+        descHelp.textContent = '显示在分类页标题下方；留空时使用站点简介。最多 150 个字符。';
 
         var counter = createElement('p', 'begonia-category-counter');
         counter.setAttribute('aria-live', 'polite');
@@ -204,7 +204,7 @@
             var used = (icon || description)
                 ? JSON.stringify({ i: icon, d: description }).length
                 : 0;
-            counter.textContent = '已用 ' + used + ' / ' + FIELD_LIMIT + ' 字符';
+            counter.textContent = '已用 ' + used + ' / ' + FIELD_LIMIT + ' 字';
             counter.classList.toggle('is-over', used > FIELD_LIMIT);
         }
 

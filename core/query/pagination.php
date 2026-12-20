@@ -11,6 +11,13 @@ if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 function begonia_query_page_url($page, $route = 'index')
 {
     $page = max(1, (int)$page);
+    if ($route === 'moments') {
+        // 动态列表分页：跟随动态列表独立页的当前链接样式，其余为 <列表页>/page/{n}/
+        $path = function_exists('begonia_query_moments_page_path')
+            ? begonia_query_moments_page_path($page)
+            : ($page <= 1 ? '/moments/' : '/moments/page/' . $page . '/');
+        return function_exists('begonia_route_url') ? begonia_route_url($path) : $path;
+    }
     $siteUrl = rtrim(begonia_option('siteUrl', begonia_config('site.base_url', '')), '/');
     $rootPath = parse_url($siteUrl, PHP_URL_PATH);
     $rootPath = $rootPath ? rtrim($rootPath, '/') . '/' : '/';

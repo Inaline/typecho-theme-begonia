@@ -1,55 +1,82 @@
 <?php
 /**
  * 首页轮播图（对应 Hugo partials/carousel.html）
+ *
+ * 配置项来自主题设置 `carousel.items`，每项可以是：
+ *   - kind = post：引用一篇文章（slug），自动取标题 / 摘要 / 日期 / 封面 / 链接，可手动覆盖
+ *   - kind = link：手动填写标题 / 链接 / 图片 / 简介 / 日期
+ * 旧配置只有 slug 时按文章项处理。
  */
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 
 $cfg = begonia_config('carousel', []);
-if (empty($cfg['enable']) || empty($cfg['items'])) {
+if (empty($cfg['enable']) || empty($cfg['items']) || !is_array($cfg['items'])) {
     return;
 }
 $pool = begonia_cover_pool();
 $entries = [];
 
 foreach ($cfg['items'] as $i => $item) {
-    $post = null;
-    if (!empty($item['slug'])) {
-        $slug = $item['slug'];
-        $post = begonia_query_post_by_slug($slug);
-    }
-    if (!($post || empty($item['slug']))) {
+    if (!is_array($item)) {
         continue;
     }
 
-    $title = $item['title'] ?? '';
-    $summary = $item['summary'] ?? '';
-    $url = $item['url'] ?? '';
+    $kind = isset($item['kind']) ? (string)$item['kind'] : '';
+    $slug = trim((string)($item['slug'] ?? ''));
+    if ($kind !== 'post' && $kind !== 'link') {
+        $kind = $slug !== '' ? 'post' : 'link';
+    }
+
+    $post = null;
+    if ($kind === 'post') {
+        if ($slug === '') {
+            continue;
+        }
+        $post = begonia_query_post_by_slug($slug);
+        if (!$post) {
+            continue;
+        }
+    }
+
+    $title = trim((string)($item['title'] ?? ''));
+    $summary = trim((string)($item['summary'] ?? ''));
+    $url = trim((string)($item['url'] ?? ''));
     $dateText = '';
     $dateISO = '';
 
     if ($post) {
         if ($title === '') {
-            $title = $post['title'];
+            $title = (string)($post['title'] ?? '');
         }
         if ($summary === '') {
-            $summary = $post['summary'];
+            $summary = (string)($post['summary'] ?? '');
         }
         if ($url === '') {
-            $url = $post['url'];
+            $url = (string)($post['url'] ?? '');
         }
-        $dateText = $post['date_text'];
-        $dateISO = $post['date_iso'];
+        $dateText = (string)($post['date_text'] ?? '');
+        $dateISO = (string)($post['date_iso'] ?? '');
+    }
+
+    $manualDate = trim((string)($item['date'] ?? ''));
+    if ($dateText === '' && $manualDate !== '') {
+        try {
+            $dt = new DateTimeImmutable($manualDate);
+            $dateISO = $dt->format('Y-m-d');
+            $dateText = $dt->format('Y年n月j日');
+        } catch (\Throwable $e) {
+            $dateISO = '';
+            $dateText = '';
+        }
     }
 
     if ($url !== '' && !preg_match('#^(https?://|mailto:)#i', $url) && strpos($url, '/') !== 0) {
         $url = '/' . $url;
     }
 
-    $image = '';
-    if (!empty($item['image'])) {
-        $image = preg_match('#^(https?://)#i', $item['image'])
-            ? $item['image']
-            : 'https://inaline.net/' . ltrim($item['image'], '/');
+    $image = trim((string)($item['image'] ?? ''));
+    if ($image !== '' && !preg_match('#^(https?:)?//#i', $image)) {
+        $image = 'https://inaline.net/' . ltrim($image, '/');
     }
     if ($image === '' && $post) {
         $image = begonia_post_cover($post, $i);

@@ -7,8 +7,17 @@
 
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 
-$page = begonia_page_tags();
-$terms = begonia_placeholder_tags();
+$currentPage = null;
+try {
+    if (isset($this) && is_object($this)) {
+        $currentPage = begonia_query_current_page($this);
+    }
+} catch (\Throwable $e) {
+    $currentPage = null;
+}
+$page = begonia_page_tags($currentPage);
+// 标签索引页展示真实标签（仅包含有文章的标签，按文章数降序）
+$terms = begonia_query_tags();
 
 begonia_component('page-start.php', ['page' => $page, 'archive' => $this]);
 begonia_component('taxonomy-hero.php', ['page' => $page]);

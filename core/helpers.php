@@ -427,15 +427,6 @@ function begonia_truncate($text, $length = 160)
 }
 
 /**
- * Waline / 评论脚本总开关（阶段一固定关闭，评论骨架仍由组件渲染）
- */
-function begonia_waline_enabled()
-{
-    $waline = begonia_config('waline', []);
-    return is_array($waline) && !empty($waline['enable']) && !empty($waline['server']);
-}
-
-/**
  * 把日期字符串规范成 Hugo "2006-01-02T15:04:05-07:00" 格式（保留原时区）
  */
 function begonia_iso_time($value)

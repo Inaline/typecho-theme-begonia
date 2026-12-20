@@ -47,7 +47,31 @@ $config = [
         ],
     ],
 
-    // 阶段一：评论区只渲染骨架（静态占位），Waline 相关脚本不加载
+    // 评论头像（后台「功能设置 → 头像」覆写）：默认使用国内可访问的 WeAvatar
+    'avatar' => [
+        'base_url' => 'https://weavatar.com/avatar/',
+        'default'  => 'monsterid',
+        'params'   => '',
+    ],
+
+    // 评论（后台「功能设置 → 评论」覆写）：设备信息 / IP 属地、QQ 邮箱头像与各角色评论者标签
+    'comments' => [
+        'qq_avatar'       => true,
+        'show_device'     => true,
+        'record_location' => true,
+        'show_location'   => true,
+        'ip_api'          => 'ip258',
+        'roles'           => [
+            'author'        => '博主',
+            'administrator' => '管理员',
+            'editor'        => '编辑',
+            'contributor'   => '贡献者',
+            'subscriber'    => '关注者',
+            'visitor'       => '',
+        ],
+    ],
+
+    // 评论区已切换为 Typecho 原生评论；此段保留表情等配置供后续功能参考，不再加载 Waline 脚本
     'waline' => [
         'enable'        => false,
         'server'        => 'https://waline.inaline.net',
@@ -112,17 +136,16 @@ $config = [
     ],
 
     'moments' => [
-        'cover' => 'https://inaline.net/images/cover/cover1.jpg',
-        'bio'   => '此情可待成追忆，只是当时已惘然',
+        'cover'        => 'https://inaline.net/images/cover/cover1.jpg',
+        'bio'          => '此情可待成追忆，只是当时已惘然',
+        'link_pattern' => '/moments/{cid}.html',
     ],
 
     'carousel' => [
         'enable'   => true,
         'autoplay' => true,
         'interval' => 6000,
-        'items'    => [
-            ['slug' => 'markdown-showcase'],
-        ],
+        'items'    => [],
     ],
 
     'footer' => [
@@ -138,6 +161,13 @@ $config = [
             ['name' => 'Sitemap', 'url' => '/sitemap.xml'],
         ],
         'copyright_since' => 2026,
+        'copyright'       => 'Copyright {year} {site}. All Rights Reserved.',
+    ],
+
+    'custom_html' => [
+        'head'         => '',
+        'footer'       => '',
+        'footer_links' => '',
     ],
 
     'sidebar' => [

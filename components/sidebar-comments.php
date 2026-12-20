@@ -39,6 +39,9 @@ $comments = begonia_query_recent_comments($count);
           <span class="comment-body">
             <span class="comment-meta">
               <span class="comment-name"><?php echo begonia_e($comment['author']); ?></span>
+<?php if (!empty($comment['role_label'])): ?>
+              <span class="comment-role"><?php echo begonia_e($comment['role_label']); ?></span>
+<?php endif; ?>
               <time class="comment-time" datetime="<?php echo begonia_attr($comment['time_iso']); ?>" title="<?php echo begonia_attr($comment['time_title']); ?>"><?php echo begonia_e($comment['relative']); ?></time>
             </span>
             <span class="comment-text"><?php echo begonia_e($comment['text']); ?></span>

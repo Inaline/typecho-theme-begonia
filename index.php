@@ -26,7 +26,7 @@ begonia_component('hero.php', []);
 ?>
   <div class="container container--wide layout layout--sidebar-flow" id="home-content">
     <div class="layout-main">
-      <?php begonia_component('carousel.php', []); ?>
+      <?php if ($currentPage === 1) begonia_component('carousel.php', []); ?>
       <section class="post-list">
 <?php foreach ($posts as $i => $post): ?>
         <?php begonia_component('post-card.php', ['post' => $post, 'index' => $i]); ?>

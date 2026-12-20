@@ -84,6 +84,16 @@ function begonia_route_definitions()
         ],
         [
             'method'  => 'GET',
+            'pattern' => '#^/api/comments$#',
+            'handler' => 'begonia_api_comments_list',
+        ],
+        [
+            'method'  => 'POST',
+            'pattern' => '#^/api/comments$#',
+            'handler' => 'begonia_api_comments_create',
+        ],
+        [
+            'method'  => 'GET',
             'pattern' => '#^/api/debug/error$#',
             'handler' => 'begonia_api_debug_error',
         ],
@@ -92,6 +102,11 @@ function begonia_route_definitions()
 
 /**
  * 启动路由分发（由 core/core.php 在每次请求调用）
+ *
+ * 在 Typecho Router::dispatch() 之前接管：
+ *  - /api/*                     REST API（JSON）
+ *  - 说说详情路由（按「功能设置 → 永久链接」配置，仅 type=moment 的已发布文章）
+ *  - 动态列表页与分页（列表页地址跟随独立页面链接样式，分页为 <列表页>/page/{n}/）
  */
 function begonia_route_boot()
 {
@@ -100,11 +115,154 @@ function begonia_route_boot()
     }
 
     $path = begonia_route_current_path();
-    if ($path === '' || ($path !== '/api' && strpos($path, '/api/') !== 0)) {
+    if ($path === '') {
         return;
     }
 
-    begonia_route_dispatch($path);
+    if ($path === '/api' || strpos($path, '/api/') === 0) {
+        begonia_route_dispatch($path);
+        return;
+    }
+
+    $momentCid = begonia_route_match_moment($path);
+    if ($momentCid !== null) {
+        begonia_route_render_moment($momentCid);
+        return;
+    }
+
+    $momentsPage = begonia_route_match_moments_page($path);
+    if ($momentsPage !== null) {
+        begonia_route_render_moments_page($momentsPage);
+    }
+}
+
+/**
+ * 匹配动态详情路径（按功能设置 → 永久链接的说说链接样式，允许可选尾斜杠）
+ *
+ * @param string $path
+ * @return int|null
+ */
+function begonia_route_match_moment($path)
+{
+    if (function_exists('begonia_moment_link_match')) {
+        return begonia_moment_link_match($path);
+    }
+    if (preg_match('#^/moments/([0-9]+)\.html/?$#', $path, $matches)) {
+        return (int)$matches[1];
+    }
+    return null;
+}
+
+/**
+ * 渲染动态详情页
+ *
+ * 仅已发布且自定义字段 type=moment 的文章可通过该路由访问；
+ * 其他情况返回 404。模板复用 post.php 的 type=moment 分支，
+ * 使用轻量对象充当模板中的 $this（Archive）。
+ *
+ * @param int $cid
+ */
+function begonia_route_render_moment($cid)
+{
+    $post = begonia_query_published_moment_by_cid($cid);
+    if (!$post) {
+        begonia_error_respond(404, 'not_found', '页面未找到');
+        return;
+    }
+
+    $GLOBALS['__begonia_moment_route'] = (int)$post['cid'];
+
+    $view = new class((int)$post['cid']) {
+        public $cid;
+        public $slug = '';
+        public $hidden = false;
+        public $title = '';
+        public $content = '';
+        public $fields = null;
+
+        public function __construct($cid)
+        {
+            $this->cid = $cid;
+        }
+
+        public function getCurrentPage(): int
+        {
+            return 1;
+        }
+
+        public function render(): void
+        {
+            require BEGONIA_DIR . '/post.php';
+        }
+    };
+    $view->render();
+    exit;
+}
+
+/**
+ * 匹配动态列表页与分页路径（允许可选尾斜杠）
+ *
+ * 列表页地址跟随动态列表独立页的当前链接样式：
+ *   · 首页：/moments/（或自定义后的等效地址）
+ *   · 分页：<列表页>/page/{n}/
+ *
+ * @param string $path
+ * @return int|null 当前页码；第 1 页返回 1，不匹配返回 null
+ */
+function begonia_route_match_moments_page($path)
+{
+    $base = function_exists('begonia_query_moments_list_path')
+        ? begonia_query_moments_list_path()
+        : '/moments';
+    $base = '/' . trim((string)$base, '/');
+    if ($base === '/') {
+        $base = '/moments';
+    }
+    $normalized = rtrim((string)$path, '/');
+    if ($normalized === '') {
+        $normalized = '/';
+    }
+    if ($normalized === $base) {
+        return 1;
+    }
+    if (preg_match('#^' . preg_quote($base, '#') . '/page/([0-9]+)$#', $normalized, $matches)) {
+        return max(1, (int)$matches[1]);
+    }
+    return null;
+}
+
+/**
+ * 渲染动态列表页（复用 page-moments.php 模板）
+ *
+ * @param int $page
+ */
+function begonia_route_render_moments_page($page)
+{
+    $currentPage = max(1, (int)$page);
+    $view = new class($currentPage) {
+        public int $currentPage;
+
+        public function __construct(int $currentPage)
+        {
+            $this->currentPage = $currentPage;
+        }
+
+        public function getCurrentPage(): int
+        {
+            return $this->currentPage;
+        }
+
+        public function header(?string $rule = null): void
+        {
+        }
+
+        public function render(): void
+        {
+            require BEGONIA_DIR . '/page-moments.php';
+        }
+    };
+    $view->render();
+    exit;
 }
 
 /**
@@ -165,6 +323,40 @@ function begonia_route_dispatch($path)
 }
 
 /**
+ * 读取并解析 JSON 请求体；失败时直接输出错误响应
+ *
+ * @param int $maxBytes 请求体最大字节数
+ * @return array<string, mixed>
+ */
+function begonia_route_read_json_body($maxBytes = 4096)
+{
+    $contentType = isset($_SERVER['CONTENT_TYPE'])
+        ? (string)$_SERVER['CONTENT_TYPE']
+        : (isset($_SERVER['HTTP_CONTENT_TYPE']) ? (string)$_SERVER['HTTP_CONTENT_TYPE'] : '');
+    $contentType = strtolower(trim(explode(';', $contentType)[0]));
+    if ($contentType !== 'application/json') {
+        begonia_route_fail(415, 'unsupported_media_type', '请求必须使用 application/json 格式。');
+    }
+
+    $raw = file_get_contents('php://input');
+    if (!is_string($raw)) {
+        $raw = '';
+    }
+    if (strlen($raw) > max(1, (int)$maxBytes)) {
+        begonia_route_fail(413, 'payload_too_large', '请求内容过大。');
+    }
+    if (trim($raw) === '') {
+        begonia_route_fail(400, 'invalid_json', '请求体不能为空。');
+    }
+
+    $payload = json_decode($raw, true);
+    if (json_last_error() !== JSON_ERROR_NONE || !is_array($payload)) {
+        begonia_route_fail(400, 'invalid_json', '请求体不是合法的 JSON 对象。');
+    }
+    return $payload;
+}
+
+/**
  * 输出成功 JSON 响应并结束请求
  */
 function begonia_route_json($data, $status = 200, array $headers = [])
@@ -185,9 +377,13 @@ function begonia_route_fail($status, $code, $message, $debug = null, array $head
  */
 function begonia_route_prepare_headers($status, $contentType, array $headers = [])
 {
-    $level = isset($GLOBALS['__begonia_route_buffer_level'])
-        ? (int)$GLOBALS['__begonia_route_buffer_level']
-        : 0;
+    if (isset($GLOBALS['__begonia_route_buffer_level'])) {
+        $level = (int)$GLOBALS['__begonia_route_buffer_level'];
+    } elseif (isset($GLOBALS['__begonia_ob_level'])) {
+        $level = (int)$GLOBALS['__begonia_ob_level'];
+    } else {
+        $level = 0;
+    }
     while (ob_get_level() > $level) {
         ob_end_clean();
     }

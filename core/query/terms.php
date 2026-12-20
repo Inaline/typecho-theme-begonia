@@ -6,6 +6,43 @@
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 
 /**
+ * 各分类 / 标签下的已发布文章数（mid => 文章数，不含动态）
+ *
+ * table.metas.count 由 Typecho 维护，会把 type=moment 的动态也算进去；
+ * 前台分类、标签计数需要与归档页保持一致，因此直接按关联关系统计。
+ *
+ * @return array<int, int>
+ */
+function begonia_query_term_post_counts()
+{
+    static $counts = null;
+    if ($counts !== null) {
+        return $counts;
+    }
+    $db = begonia_db();
+    $options = begonia_options();
+    $now = $options ? (int)$options->time : time();
+    $rows = $db->fetchAll($db->select('table.relationships.mid', ['COUNT(*)' => 'num'])
+        ->from('table.relationships')
+        ->join('table.contents', 'table.contents.cid = table.relationships.cid')
+        ->join(
+            'table.fields',
+            "table.fields.cid = table.contents.cid AND table.fields.name = 'type'",
+            \Typecho\Db::LEFT_JOIN
+        )
+        ->where('table.contents.type = ?', 'post')
+        ->where('table.contents.status = ?', 'publish')
+        ->where('table.contents.created < ?', $now)
+        ->where('(table.fields.str_value IS NULL OR table.fields.str_value <> ?)', 'moment')
+        ->group('table.relationships.mid'));
+    $counts = [];
+    foreach ($rows as $row) {
+        $counts[(int)$row['mid']] = (int)$row['num'];
+    }
+    return $counts;
+}
+
+/**
  * 分类原始数据（已解析图标 / 简介与链接，含父子关系，未组装树）
  *
  * @return array<int, array<string, mixed>>
@@ -19,17 +56,19 @@ function begonia_query_category_rows()
     $db = begonia_db();
     $rawRows = $db->fetchAll($db->select()->from('table.metas')
         ->where('table.metas.type = ?', 'category'));
+    $postCounts = begonia_query_term_post_counts();
     $siteUrl = rtrim(begonia_option('siteUrl', begonia_config('site.base_url', '')), '/');
     $rows = [];
     foreach ($rawRows as $row) {
         $meta = begonia_query_category_meta($row['description'] ?? '');
         $path = begonia_query_meta_path($row);
+        $mid = (int)$row['mid'];
         $rows[] = [
-            'mid'         => (int)$row['mid'],
+            'mid'         => $mid,
             'title'       => (string)$row['name'],
             'name'        => (string)$row['name'],
             'slug'        => (string)$row['slug'],
-            'count'       => (int)$row['count'],
+            'count'       => (int)($postCounts[$mid] ?? 0),
             'description' => $meta['description'],
             'icon'        => $meta['icon'] !== '' ? $meta['icon'] : 'fa-regular fa-folder',
             'parent'      => (int)($row['parent'] ?? 0),
@@ -242,10 +281,12 @@ function begonia_query_terms($type = 'category')
     $db = begonia_db();
     $rows = $db->fetchAll($db->select()->from('table.metas')
         ->where('table.metas.type = ?', $type));
+    $postCounts = begonia_query_term_post_counts();
     $siteUrl = rtrim(begonia_option('siteUrl', begonia_config('site.base_url', '')), '/');
     $terms = [];
     foreach ($rows as $row) {
-        $count = (int)$row['count'];
+        $mid = (int)$row['mid'];
+        $count = (int)($postCounts[$mid] ?? 0);
         if ($count <= 0) {
             continue;
         }

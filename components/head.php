@@ -125,4 +125,9 @@ if (is_object($archive) && method_exists($archive, 'header')) {
     // 关闭 Typecho 自带的 description / keywords / social 输出，避免与主题 head 重复
     $archive->header('description=&keywords=&social=');
 }
+// 主题设置「自定义 HTML → 头部 HTML」：放在模板 meta 之后，由管理员填写，原样输出
+$customHeadHtml = (string)begonia_config('custom_html.head', '');
+if (trim($customHeadHtml) !== '') {
+    echo "\n" . $customHeadHtml;
+}
 ?>

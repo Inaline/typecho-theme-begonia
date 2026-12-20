@@ -15,6 +15,7 @@ require $adminDir . 'menu.php';
 $groupKeys = array_keys($schema);
 $firstGroupKey = $groupKeys ? (string)$groupKeys[0] : '';
 $pages = begonia_theme_custom_pages();
+$carouselPosts = begonia_theme_carousel_posts();
 ?>
 
 <main class="main begonia-admin-settings">
@@ -79,6 +80,10 @@ $pages = begonia_theme_custom_pages();
 <?php
     $id = 'begonia-' . $key;
     $value = $values[$key] ?? '';
+    if ($key === 'hero_initial_cover' && trim((string)$value) === 'random') {
+        // 内部默认值 random 不展示给用户，留空即随机
+        $value = '';
+    }
     $type = $field['type'];
 ?>
 <?php $logoImageHidden = $key === 'header_logo_image' && (string)($values['header_logo_type'] ?? 'text') !== 'image'; ?>
@@ -96,10 +101,12 @@ $pages = begonia_theme_custom_pages();
                                         <label for="<?php echo begonia_attr($id . '-0'); ?>">关闭</label>
                                     </span>
 <?php else: ?>
-                                    <label class="typecho-label"<?php echo $type === 'menu' ? '' : ' for="' . begonia_attr($id) . '"'; ?>><?php echo begonia_e($field['label']); ?></label>
+                                    <label class="typecho-label"<?php echo ($type === 'menu' || $type === 'carousel' || $type === 'socials') ? '' : ' for="' . begonia_attr($id) . '"'; ?>><?php echo begonia_e($field['label']); ?></label>
 <?php if ($type === 'lines'): ?>
 <?php $lines = is_array($value) ? implode("\n", $value) : (string)$value; ?>
                                     <textarea id="<?php echo begonia_attr($id); ?>" name="<?php echo begonia_attr($key); ?>" class="w-100" rows="<?php echo (int)($field['rows'] ?? 4); ?>"><?php echo begonia_e($lines); ?></textarea>
+<?php elseif ($type === 'textarea'): ?>
+                                    <textarea id="<?php echo begonia_attr($id); ?>" name="<?php echo begonia_attr($key); ?>" class="w-100" rows="<?php echo (int)($field['rows'] ?? 5); ?>"><?php echo begonia_e(is_array($value) ? '' : (string)$value); ?></textarea>
 <?php elseif ($type === 'number'): ?>
                                     <input id="<?php echo begonia_attr($id); ?>" name="<?php echo begonia_attr($key); ?>" type="number" class="text" value="<?php echo begonia_attr((string)(int)$value); ?>" min="<?php echo (int)($field['min'] ?? 0); ?>" step="<?php echo (int)($field['step'] ?? 1); ?>" />
 <?php elseif ($type === 'select'): ?>
@@ -116,8 +123,8 @@ $pages = begonia_theme_custom_pages();
 ?>
                                     <div class="begonia-menu-editor" data-begonia-menu-editor>
                                         <div class="begonia-menu-list" data-begonia-menu-list></div>
-                                        <p class="begonia-menu-empty" data-begonia-menu-empty>暂无标签页，点击下方按钮添加。</p>
-                                        <button type="button" class="btn" data-begonia-menu-add>添加标签页</button>
+                                        <p class="begonia-menu-empty" data-begonia-menu-empty>暂无菜单项，点击下方按钮添加。</p>
+                                        <button type="button" class="btn" data-begonia-menu-add>添加菜单项</button>
                                         <datalist id="begonia-menu-icon-list">
 <?php foreach (begonia_theme_icon_suggestions() as $iconOption): ?>
                                             <option value="<?php echo begonia_attr($iconOption); ?>"></option>
@@ -126,8 +133,34 @@ $pages = begonia_theme_custom_pages();
                                     </div>
                                     <input type="hidden" id="<?php echo begonia_attr($id); ?>" name="<?php echo begonia_attr($key); ?>" value="<?php echo begonia_attr($menuJson); ?>" data-begonia-menu-input />
                                     <script type="application/json" data-begonia-pages><?php echo $pagesJson; ?></script>
+<?php elseif ($type === 'carousel'): ?>
+<?php
+    $jsonFlags = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE;
+    $carouselJson = json_encode(is_array($value) ? array_values($value) : [], $jsonFlags);
+    $carouselPostsJson = json_encode(array_values($carouselPosts), $jsonFlags);
+?>
+                                    <div class="begonia-menu-editor" data-begonia-carousel-editor>
+                                        <div class="begonia-menu-list" data-begonia-carousel-list></div>
+                                        <p class="begonia-menu-empty" data-begonia-carousel-empty>暂无轮播项，点击下方按钮添加。</p>
+                                        <button type="button" class="btn" data-begonia-carousel-add>添加轮播项</button>
+                                    </div>
+                                    <input type="hidden" id="<?php echo begonia_attr($id); ?>" name="<?php echo begonia_attr($key); ?>" value="<?php echo begonia_attr($carouselJson); ?>" data-begonia-carousel-input />
+                                    <script type="application/json" data-begonia-carousel-posts><?php echo $carouselPostsJson; ?></script>
+<?php elseif ($type === 'socials'): ?>
+<?php
+    $jsonFlags = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE;
+    $socialsJson = json_encode(begonia_theme_socials_normalize(is_array($value) ? $value : []), $jsonFlags);
+    $socialPlatformsJson = json_encode($field['platforms'] ?? begonia_theme_social_platforms(), $jsonFlags);
+?>
+                                    <div class="begonia-menu-editor" data-begonia-socials-editor>
+                                        <div class="begonia-menu-list" data-begonia-socials-list></div>
+                                        <p class="begonia-menu-empty" data-begonia-socials-empty>暂无社交链接，点击下方按钮添加。</p>
+                                        <button type="button" class="btn" data-begonia-socials-add>添加社交链接</button>
+                                    </div>
+                                    <input type="hidden" id="<?php echo begonia_attr($id); ?>" name="<?php echo begonia_attr($key); ?>" value="<?php echo begonia_attr($socialsJson); ?>" data-begonia-socials-input />
+                                    <script type="application/json" data-begonia-socials-platforms><?php echo $socialPlatformsJson; ?></script>
 <?php else: ?>
-                                    <input id="<?php echo begonia_attr($id); ?>" name="<?php echo begonia_attr($key); ?>" type="text" class="w-100" value="<?php echo begonia_attr(is_array($value) ? '' : (string)$value); ?>" />
+                                    <input id="<?php echo begonia_attr($id); ?>" name="<?php echo begonia_attr($key); ?>" type="text" class="w-100" value="<?php echo begonia_attr(is_array($value) ? '' : (string)$value); ?>"<?php echo $key === 'hero_initial_cover' ? ' placeholder="留空随机"' : ''; ?> />
 <?php endif; ?>
 <?php endif; ?>
 <?php if (!empty($field['description'])): ?>

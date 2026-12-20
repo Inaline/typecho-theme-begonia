@@ -1,17 +1,27 @@
 <?php
 /**
  * 归档页顶部（对应 Hugo partials/archive-hero.html）
+ * 参数：page（页面上下文）、posts（归档文章列表）
  */
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 
-$posts = begonia_placeholder_posts_ordered();
+$page = $vars['page'] ?? null;
+$posts = $vars['posts'] ?? begonia_placeholder_posts_ordered();
+$title = is_array($page) ? trim((string)($page['title'] ?? '')) : '';
+if ($title === '') {
+    $title = '归档';
+}
 $count = count($posts);
 $chars = 0;
 $latest = '';
 foreach ($posts as $post) {
-    $chars += (int)$post['chars'];
-    if ($post['lastmod_iso'] > $latest) {
-        $latest = $post['lastmod_iso'];
+    $chars += (int)($post['chars'] ?? 0);
+    $lastmod = (string)($post['lastmod_iso'] ?? '');
+    if ($lastmod === '') {
+        $lastmod = substr((string)($post['date_iso'] ?? ''), 0, 10);
+    }
+    if ($lastmod > $latest) {
+        $latest = $lastmod;
     }
 }
 $cover = begonia_cover_pool()[0] ?? '';
@@ -25,7 +35,7 @@ $latestText = $latest !== '' ? date('Y年n月j日', strtotime($latest)) : '';
   <header class="container post-header">
     <h1 class="post-title">
       <i class="fa-solid fa-box-archive archive-title-icon" aria-hidden="true"></i>
-      <span>归档</span>
+      <span><?php echo begonia_e($title); ?></span>
     </h1>
     <div class="post-meta">
       <span class="post-meta-item">

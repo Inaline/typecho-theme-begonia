@@ -13,39 +13,6 @@
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 
 /**
- * 读取并解析 JSON 请求体；失败时直接输出错误响应
- *
- * @return array<string, mixed>
- */
-function begonia_api_read_json_body()
-{
-    $contentType = isset($_SERVER['CONTENT_TYPE'])
-        ? (string)$_SERVER['CONTENT_TYPE']
-        : (isset($_SERVER['HTTP_CONTENT_TYPE']) ? (string)$_SERVER['HTTP_CONTENT_TYPE'] : '');
-    $contentType = strtolower(trim(explode(';', $contentType)[0]));
-    if ($contentType !== 'application/json') {
-        begonia_route_fail(415, 'unsupported_media_type', '请求必须使用 application/json 格式。');
-    }
-
-    $raw = file_get_contents('php://input');
-    if (!is_string($raw)) {
-        $raw = '';
-    }
-    if (strlen($raw) > 4096) {
-        begonia_route_fail(413, 'payload_too_large', '请求内容过大。');
-    }
-    if (trim($raw) === '') {
-        begonia_route_fail(400, 'invalid_json', '请求体不能为空。');
-    }
-
-    $payload = json_decode($raw, true);
-    if (json_last_error() !== JSON_ERROR_NONE || !is_array($payload)) {
-        begonia_route_fail(400, 'invalid_json', '请求体不是合法的 JSON 对象。');
-    }
-    return $payload;
-}
-
-/**
  * 校验并规范化页面路径
  */
 function begonia_api_validate_path($path)
@@ -101,7 +68,7 @@ function begonia_api_validate_post_id(array $payload)
  */
 function begonia_api_stats_visit()
 {
-    $payload = begonia_api_read_json_body();
+    $payload = begonia_route_read_json_body();
     if (!array_key_exists('path', $payload)) {
         begonia_route_fail(400, 'invalid_path', '缺少 path 参数。');
     }

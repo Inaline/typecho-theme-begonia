@@ -54,7 +54,9 @@ a.begonia-about-value{color:#467B96}
 .begonia-menu-field{display:flex;flex-direction:column;gap:4px;min-width:0}
 .begonia-menu-field--full{grid-column:1 / -1}
 .begonia-menu-field label{font-size:.88em;color:#777}
-.begonia-menu-field input[type="text"],.begonia-menu-field select{width:100%;height:30px;padding:5px 8px;border:1px solid #D9D9D6;border-radius:2px;background:#FFF;box-sizing:border-box}
+.begonia-menu-field[hidden]{display:none}
+.begonia-menu-field input[type="text"],.begonia-menu-field input[type="date"],.begonia-menu-field select,.begonia-menu-field textarea{width:100%;height:30px;padding:5px 8px;border:1px solid #D9D9D6;border-radius:2px;background:#FFF;box-sizing:border-box;font:inherit}
+.begonia-menu-field textarea{height:auto;min-height:56px;line-height:1.5;resize:vertical}
 .begonia-menu-icon-row{display:flex;align-items:center;gap:8px}
 .begonia-menu-icon-preview{flex:0 0 28px;height:28px;display:inline-flex;align-items:center;justify-content:center;color:#467B96;font-size:1.05em;background:#F3F8FA;border-radius:2px}
 .begonia-menu-link-row{display:flex;align-items:center;gap:8px}
@@ -66,6 +68,28 @@ a.begonia-about-value{color:#467B96}
 .begonia-menu-empty[hidden]{display:none}
 .begonia-menu-editor > .btn{margin-top:10px}
 
+/* 功能设置：链接样式预设 / 自定义输入 */
+.begonia-pattern-picker{display:flex;flex-direction:column;gap:6px;margin-top:.4em;max-width:640px}
+.begonia-pattern-option{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:6px 10px;border:1px solid #E1E1DE;border-radius:2px;background:#FFF;cursor:pointer;line-height:1.5}
+.begonia-pattern-option:hover{background:#F7F7F5}
+.begonia-pattern-option.is-checked{border-color:#467B96;background:#F3F8FA}
+.begonia-pattern-option input[type="radio"]{margin:0}
+.begonia-pattern-label{color:#555;font-weight:bold;font-size:.95em}
+.begonia-pattern-code{color:#777;font-family:monospace;font-size:.9em;word-break:break-all}
+.begonia-pattern-custom-row{margin-top:2px}
+.begonia-pattern-custom-row[hidden]{display:none}
+.begonia-pattern-custom-row input{width:100%;box-sizing:border-box}
+.begonia-pattern-preview{margin:2px 0 0;color:#888;font-size:.88em;word-break:break-all}
+.begonia-pattern-preview code{color:#467B96;font-family:monospace}
+
+/* 功能设置：评论者角色标签 */
+.begonia-role-labels{display:flex;flex-direction:column;gap:8px;margin-top:.5em;max-width:640px}
+.begonia-role-row{display:flex;align-items:center;gap:12px}
+.begonia-role-name{flex:0 0 190px;display:flex;flex-direction:column;gap:1px;min-width:0;line-height:1.4}
+.begonia-role-title{color:#333;font-weight:bold;font-size:.95em}
+.begonia-role-note{color:#999;font-size:.82em}
+.begonia-role-row input{flex:1 1 auto;width:auto;min-width:0;max-width:240px;height:30px;padding:5px 8px;border:1px solid #D9D9D6;border-radius:2px;background:#FFF;box-sizing:border-box;font:inherit}
+
 /* 分类编辑页：图标 + 简介 扩展字段 */
 .begonia-category-icon-row{display:flex;align-items:center;gap:8px;max-width:640px}
 .begonia-category-icon-preview{flex:0 0 34px;height:34px;display:inline-flex;align-items:center;justify-content:center;color:#467B96;font-size:1.05em;background:#F3F8FA;border:1px solid #E9E9E6;border-radius:2px}
@@ -73,6 +97,33 @@ a.begonia-about-value{color:#467B96}
 .begonia-category-icon-row input{flex:1 1 auto;min-width:0}
 .begonia-category-counter{margin:4px 0 0;color:#999;font-size:.85em}
 .begonia-category-counter.is-over{color:#B94A48}
+
+/* 文章撰写页：覆盖 Typecho 默认 .description 的负 margin-top，避免说明文字盖住上方输入框 */
+form.typecho-post-area .description{margin-top:.35em}
+
+/* 文章撰写页：动态模式 */
+.begonia-is-hidden{display:none!important}
+.typecho-post-area .begonia-moment-title{margin:0 0 .5em;padding:7px 0;font-size:1.17em;font-weight:bold;line-height:1.5;color:#333;word-break:break-word}
+.typecho-post-area .begonia-moment-permalink{margin-top:-0.5em;color:#AAA;font-size:.92857em;word-break:break-word}
+.begonia-moment-panel{margin:1em 0;padding:12px 15px;background:#FFF;border:1px solid #E9E9E6;border-radius:2px}
+.begonia-moment-panel > .typecho-label{display:block;margin:0 0 4px;font-weight:bold;color:#333}
+.begonia-moment-image-grid{display:flex;flex-direction:column;gap:6px;margin:8px 0 10px}
+.begonia-moment-image-field{display:flex;align-items:center;gap:6px;min-width:0}
+.begonia-moment-image-index{flex:0 0 20px;height:20px;line-height:20px;text-align:center;font-size:.8em;color:#888;background:#F3F3F0;border-radius:2px}
+.begonia-moment-image-field input{flex:1 1 auto;min-width:0;height:28px;padding:4px 6px;font-size:.92em}
+.begonia-moment-image-field input.is-invalid{border-color:#B94A48}
+.begonia-moment-image-remove{flex:0 0 28px;height:28px;padding:0;border:1px solid #E9E9E6;border-radius:2px;background:#FFF;color:#999;font-size:16px;line-height:1;cursor:pointer}
+.begonia-moment-image-remove:hover{color:#B94A48;border-color:#E3B7B5;background:#FBEDED}
+.begonia-moment-image-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:-2px 0 10px}
+.begonia-moment-image-add{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border:1px solid #D9D9D6;border-radius:2px;background:#F7F7F5;color:#555;font-size:.92em;line-height:1.5;cursor:pointer}
+.begonia-moment-image-add:hover{background:#EFEFEC;color:#333}
+.begonia-moment-image-add:disabled{opacity:.5;cursor:not-allowed}
+.begonia-moment-image-add-icon{font-size:1.15em;font-weight:bold;line-height:1}
+.begonia-moment-image-count{color:#999;font-size:.88em}
+.begonia-moment-layout{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
+.begonia-moment-layout-label{color:#555;font-weight:bold}
+.begonia-moment-layout select{height:28px}
+.begonia-moment-panel > .description{margin:4px 0 0;color:#999;font-size:.92857em}
 
 /* 移动端：左侧栏改为顶部横向可滚动栏 */
 @media (max-width: 767px) {
@@ -88,4 +139,16 @@ a.begonia-about-value{color:#467B96}
     .begonia-menu-link-row{flex-direction:column;align-items:stretch}
     .begonia-menu-link-row select{flex:none;max-width:none}
     .begonia-menu-item-head{align-items:flex-start;flex-direction:column}
+    .begonia-role-row{align-items:stretch;flex-direction:column;gap:4px}
+    .begonia-role-name{flex:none}
+    .begonia-role-row input{max-width:none}
 }
+
+/* 功能设置：单选预设 */
+.begonia-choice-group{display:flex;flex-direction:column;gap:6px;margin:4px 0}
+.begonia-choice-option{display:inline-flex;align-items:center;gap:6px;color:#555;cursor:pointer}
+.begonia-choice-option.is-checked{color:#333;font-weight:bold}
+
+/* 后台评论列表：完整 IP 属地与设备信息 */
+.comment-meta .begonia-comment-location,
+.comment-meta .begonia-comment-device{display:inline-block;margin-top:2px;color:#888;font-size:.92em}

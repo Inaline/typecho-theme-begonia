@@ -227,9 +227,84 @@
   opacity: .55;
 }
 
+// --- 年份切换（底部） ---
+
+// 一次只展示一年的时间线，底部用两张纯色卡片切换到相邻年份。
+// 布局沿用文章页 .post-nav 的左右相向结构，但卡片不铺背景图，靠底色 / 边框区分。
+.archive-nav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-border);
+}
+
+// 只剩相邻一个年份时，唯一按钮铺满整行
+.archive-nav--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.archive-nav-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: 84px;
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  transition: color var(--duration-fast) var(--ease),
+              border-color var(--duration-fast) var(--ease),
+              background-color var(--duration-fast) var(--ease);
+
+  &:hover {
+    border-color: var(--color-primary);
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
+// 下一年靠右：方向与卡片位置一致，左右相向
+.archive-nav-card--next {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.archive-nav-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+
+  i {
+    font-size: 0.75rem;
+  }
+}
+
+.archive-nav-title {
+  color: inherit;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
 @media (max-width: 768px) {
   .archive-card {
     padding: var(--space-5);
+  }
+
+  .archive-nav {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .archive-timeline {
@@ -278,7 +353,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .archive-link {
+  .archive-link,
+  .archive-nav-card {
     transition: none;
   }
 }

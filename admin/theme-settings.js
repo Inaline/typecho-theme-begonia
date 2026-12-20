@@ -103,6 +103,675 @@
         syncLogoFields();
     }
 
+    /* ---------- 首页轮播可视化编辑器 ---------- */
+
+    (function () {
+        var carouselEditor = root.querySelector('[data-begonia-carousel-editor]');
+        if (!carouselEditor) {
+            return;
+        }
+
+        var carouselInput = root.querySelector('[data-begonia-carousel-input]');
+        var carouselList = carouselEditor.querySelector('[data-begonia-carousel-list]');
+        var carouselEmpty = carouselEditor.querySelector('[data-begonia-carousel-empty]');
+        var carouselAdd = carouselEditor.querySelector('[data-begonia-carousel-add]');
+
+        var carouselPosts = [];
+        var postsEl = root.querySelector('[data-begonia-carousel-posts]');
+        if (postsEl) {
+            try {
+                carouselPosts = JSON.parse(postsEl.textContent || '[]') || [];
+            } catch (e) {
+                carouselPosts = [];
+            }
+        }
+        if (!Array.isArray(carouselPosts)) {
+            carouselPosts = [];
+        }
+
+        var initialCarousel = [];
+        if (carouselInput) {
+            try {
+                initialCarousel = JSON.parse(carouselInput.value || '[]') || [];
+            } catch (e) {
+                initialCarousel = [];
+            }
+        }
+        if (!Array.isArray(initialCarousel)) {
+            initialCarousel = [];
+        }
+
+        function carouselEl(tag, className) {
+            var node = document.createElement(tag);
+            if (className) {
+                node.className = className;
+            }
+            return node;
+        }
+
+        function carouselField(itemEl, field) {
+            return itemEl.querySelector('[data-carousel-field="' + field + '"]');
+        }
+
+        function carouselFieldValue(itemEl, field) {
+            var input = carouselField(itemEl, field);
+            return input ? String(input.value || '').trim() : '';
+        }
+
+        function createCarouselField(labelText, className) {
+            var field = carouselEl('div', 'begonia-menu-field' + (className ? ' ' + className : ''));
+            var label = carouselEl('label');
+            label.textContent = labelText;
+            field.appendChild(label);
+            return field;
+        }
+
+        function createCarouselPostSelect(currentSlug) {
+            var select = document.createElement('select');
+            select.setAttribute('data-carousel-field', 'slug');
+            select.setAttribute('aria-label', '选择文章');
+
+            var placeholder = document.createElement('option');
+            placeholder.value = '';
+            placeholder.textContent = '选择文章…';
+            select.appendChild(placeholder);
+
+            var found = currentSlug === '';
+            carouselPosts.forEach(function (post) {
+                if (!post || !post.slug) {
+                    return;
+                }
+                var option = document.createElement('option');
+                option.value = String(post.slug);
+                var title = String(post.title || '未命名文章');
+                var date = String(post.date_iso || '');
+                option.textContent = date !== '' ? title + '（' + date + '）' : title;
+                if (String(post.slug) === currentSlug) {
+                    found = true;
+                    option.selected = true;
+                }
+                select.appendChild(option);
+            });
+
+            if (!found && currentSlug !== '') {
+                var missing = document.createElement('option');
+                missing.value = currentSlug;
+                missing.textContent = '原文章已不存在或不可用';
+                missing.selected = true;
+                select.appendChild(missing);
+            }
+
+            return select;
+        }
+
+        function updateCarouselKind(itemEl) {
+            var kindSelect = carouselField(itemEl, 'kind');
+            var kind = kindSelect && kindSelect.value === 'link' ? 'link' : 'post';
+            Array.prototype.forEach.call(itemEl.querySelectorAll('[data-carousel-kind-field]'), function (el) {
+                el.hidden = el.getAttribute('data-carousel-kind-field') !== kind;
+            });
+        }
+
+        function updateCarouselTitle(itemEl) {
+            var kindSelect = carouselField(itemEl, 'kind');
+            var kind = kindSelect && kindSelect.value === 'link' ? 'link' : 'post';
+            var title = '';
+            if (kind === 'post') {
+                var slugSelect = carouselField(itemEl, 'slug');
+                if (slugSelect && slugSelect.value !== '') {
+                    var selected = slugSelect.options[slugSelect.selectedIndex];
+                    title = selected ? String(selected.textContent || '') : '';
+                }
+            } else {
+                title = carouselFieldValue(itemEl, 'title');
+            }
+            var titleEl = itemEl.querySelector('[data-carousel-title]');
+            if (titleEl) {
+                titleEl.textContent = title !== '' ? title : '轮播项';
+            }
+        }
+
+        function createCarouselItem(item) {
+            item = item && typeof item === 'object' ? item : {};
+            var kind = item.kind === 'link'
+                ? 'link'
+                : (item.kind === 'post'
+                    ? 'post'
+                    : (String(item.slug || '').trim() !== '' ? 'post' : 'link'));
+
+            var itemEl = carouselEl('div', 'begonia-menu-item begonia-carousel-item');
+            itemEl.setAttribute('data-carousel-item', '');
+
+            var head = carouselEl('div', 'begonia-menu-item-head');
+            var titleEl = carouselEl('span', 'begonia-menu-item-title');
+            titleEl.setAttribute('data-carousel-title', '');
+            titleEl.textContent = '轮播项';
+            head.appendChild(titleEl);
+
+            var actions = carouselEl('div', 'begonia-menu-item-actions');
+            [
+                ['up', '上移', ''],
+                ['down', '下移', ''],
+                ['delete', '删除', 'begonia-menu-btn--danger']
+            ].forEach(function (spec) {
+                var button = carouselEl('button', 'begonia-menu-btn' + (spec[2] ? ' ' + spec[2] : ''));
+                button.type = 'button';
+                button.setAttribute('data-carousel-action', spec[0]);
+                button.textContent = spec[1];
+                actions.appendChild(button);
+            });
+            head.appendChild(actions);
+            itemEl.appendChild(head);
+
+            var fields = carouselEl('div', 'begonia-menu-fields');
+
+            var kindField = createCarouselField('内容类型');
+            var kindSelect = document.createElement('select');
+            kindSelect.setAttribute('data-carousel-field', 'kind');
+            kindSelect.setAttribute('aria-label', '内容类型');
+            [['post', '文章'], ['link', '外部链接']].forEach(function (opt) {
+                var option = document.createElement('option');
+                option.value = opt[0];
+                option.textContent = opt[1];
+                if (opt[0] === kind) {
+                    option.selected = true;
+                }
+                kindSelect.appendChild(option);
+            });
+            kindField.appendChild(kindSelect);
+            fields.appendChild(kindField);
+
+            var postField = createCarouselField('选择文章');
+            postField.setAttribute('data-carousel-kind-field', 'post');
+            postField.appendChild(createCarouselPostSelect(String(item.slug || '')));
+            fields.appendChild(postField);
+
+            [
+                ['title', '标题', 'text', '显示在轮播图上的标题', ''],
+                ['url', '链接', 'text', '以 https:// 开头的网址', 'begonia-menu-field--full'],
+                ['image', '图片链接', 'text', '留空时使用默认封面', 'begonia-menu-field--full'],
+                ['summary', '简介', 'textarea', '选填，显示在标题下方', 'begonia-menu-field--full'],
+                ['date', '日期（选填）', 'date', '', '']
+            ].forEach(function (def) {
+                var field = createCarouselField(def[1], def[4]);
+                field.setAttribute('data-carousel-kind-field', 'link');
+                var input;
+                if (def[2] === 'textarea') {
+                    input = document.createElement('textarea');
+                    input.rows = 2;
+                } else {
+                    input = document.createElement('input');
+                    input.type = def[2];
+                }
+                input.setAttribute('data-carousel-field', def[0]);
+                input.setAttribute('aria-label', def[1]);
+                if (def[3]) {
+                    input.placeholder = def[3];
+                }
+                input.value = String(item[def[0]] || '');
+                field.appendChild(input);
+                fields.appendChild(field);
+            });
+
+            itemEl.appendChild(fields);
+
+            updateCarouselKind(itemEl);
+            updateCarouselTitle(itemEl);
+            return itemEl;
+        }
+
+        function serializeCarouselItem(itemEl) {
+            var kind = carouselFieldValue(itemEl, 'kind') === 'link' ? 'link' : 'post';
+            if (kind === 'post') {
+                return {
+                    kind: 'post',
+                    slug: carouselFieldValue(itemEl, 'slug'),
+                    title: '',
+                    summary: '',
+                    image: '',
+                    url: '',
+                    date: ''
+                };
+            }
+            return {
+                kind: 'link',
+                slug: '',
+                title: carouselFieldValue(itemEl, 'title'),
+                summary: carouselFieldValue(itemEl, 'summary'),
+                image: carouselFieldValue(itemEl, 'image'),
+                url: carouselFieldValue(itemEl, 'url'),
+                date: carouselFieldValue(itemEl, 'date')
+            };
+        }
+
+        function serializeCarousel() {
+            var items = [];
+            Array.prototype.forEach.call(carouselList.children, function (itemEl) {
+                if (itemEl.hasAttribute && itemEl.hasAttribute('data-carousel-item')) {
+                    items.push(serializeCarouselItem(itemEl));
+                }
+            });
+            return items;
+        }
+
+        function syncCarousel() {
+            var data = serializeCarousel();
+            if (carouselInput) {
+                carouselInput.value = JSON.stringify(data);
+            }
+            if (carouselEmpty) {
+                carouselEmpty.hidden = data.length > 0;
+            }
+        }
+
+        initialCarousel.forEach(function (item) {
+            carouselList.appendChild(createCarouselItem(item));
+        });
+        syncCarousel();
+
+        if (carouselAdd) {
+            carouselAdd.addEventListener('click', function () {
+                var itemEl = createCarouselItem({kind: 'post', slug: ''});
+                carouselList.appendChild(itemEl);
+                syncCarousel();
+                var kindSelect = carouselField(itemEl, 'kind');
+                if (kindSelect) {
+                    kindSelect.focus();
+                }
+            });
+        }
+
+        carouselEditor.addEventListener('click', function (event) {
+            var button = event.target.closest ? event.target.closest('[data-carousel-action]') : null;
+            if (!button) {
+                return;
+            }
+            var itemEl = button.closest('[data-carousel-item]');
+            if (!itemEl) {
+                return;
+            }
+            var action = button.getAttribute('data-carousel-action');
+            if (action === 'delete') {
+                itemEl.parentNode.removeChild(itemEl);
+            } else if (action === 'up') {
+                var previous = itemEl.previousElementSibling;
+                if (previous && previous.hasAttribute('data-carousel-item')) {
+                    itemEl.parentNode.insertBefore(itemEl, previous);
+                }
+            } else if (action === 'down') {
+                var next = itemEl.nextElementSibling;
+                if (next && next.hasAttribute('data-carousel-item')) {
+                    itemEl.parentNode.insertBefore(next, itemEl);
+                }
+            }
+            syncCarousel();
+        });
+
+        function handleCarouselChange(event) {
+            var target = event.target;
+            if (!target || !target.getAttribute) {
+                return;
+            }
+            var itemEl = target.closest ? target.closest('[data-carousel-item]') : null;
+            if (!itemEl) {
+                return;
+            }
+            if (target.getAttribute('data-carousel-field') === 'kind') {
+                updateCarouselKind(itemEl);
+            }
+            updateCarouselTitle(itemEl);
+            syncCarousel();
+        }
+
+        carouselEditor.addEventListener('input', handleCarouselChange);
+        carouselEditor.addEventListener('change', handleCarouselChange);
+
+        var carouselForm = root.querySelector('.begonia-settings-form');
+        if (carouselForm) {
+            carouselForm.addEventListener('submit', syncCarousel);
+        }
+    })();
+
+    /* ---------- 社交链接可视化编辑器 ---------- */
+
+    (function () {
+        var socialsEditor = root.querySelector('[data-begonia-socials-editor]');
+        if (!socialsEditor) {
+            return;
+        }
+
+        var socialsInput = root.querySelector('[data-begonia-socials-input]');
+        var socialsList = socialsEditor.querySelector('[data-begonia-socials-list]');
+        var socialsEmpty = socialsEditor.querySelector('[data-begonia-socials-empty]');
+        var socialsAdd = socialsEditor.querySelector('[data-begonia-socials-add]');
+
+        var platforms = [];
+        var platformsEl = root.querySelector('[data-begonia-socials-platforms]');
+        if (platformsEl) {
+            try {
+                platforms = JSON.parse(platformsEl.textContent || '[]') || [];
+            } catch (e) {
+                platforms = [];
+            }
+        }
+        if (!Array.isArray(platforms)) {
+            platforms = [];
+        }
+        platforms = platforms.filter(function (platform) {
+            return platform && typeof platform === 'object' && String(platform.name || '') !== '';
+        });
+        if (!platforms.length) {
+            platforms = [
+                {name: 'github', label: 'GitHub', placeholder: '填写 GitHub 主页链接'},
+                {name: 'rss', label: 'RSS', placeholder: '填写 RSS 链接'},
+                {name: 'email', label: '邮箱', placeholder: 'name@example.com'},
+                {name: 'wechat', label: '微信', placeholder: '填写微信号或链接'},
+                {name: 'bilibili', label: 'Bilibili', placeholder: '填写 Bilibili 主页链接'},
+                {name: 'qq', label: 'QQ', placeholder: '填写 QQ 号或链接'}
+            ];
+        }
+
+        var initialSocials = [];
+        if (socialsInput) {
+            try {
+                initialSocials = JSON.parse(socialsInput.value || '[]') || [];
+            } catch (e) {
+                initialSocials = [];
+            }
+        }
+        if (!Array.isArray(initialSocials)) {
+            initialSocials = [];
+        }
+
+        function socialEl(tag, className) {
+            var node = document.createElement(tag);
+            if (className) {
+                node.className = className;
+            }
+            return node;
+        }
+
+        function socialPlatform(name) {
+            for (var i = 0; i < platforms.length; i++) {
+                if (String(platforms[i].name) === name) {
+                    return platforms[i];
+                }
+            }
+            return null;
+        }
+
+        function socialField(itemEl, field) {
+            return itemEl.querySelector('[data-social-field="' + field + '"]');
+        }
+
+        function socialFieldValue(itemEl, field) {
+            var input = socialField(itemEl, field);
+            return input ? String(input.value || '').trim() : '';
+        }
+
+        function ensureSocialUrl(name, value) {
+            value = String(value || '').trim();
+            if (value === '') {
+                return '';
+            }
+            if (/^[a-z][a-z0-9+.-]*:/i.test(value) || value.charAt(0) === '/' || value.charAt(0) === '#') {
+                return value;
+            }
+            return (name === 'email' ? 'mailto:' : '/') + value;
+        }
+
+        function stripSocialMailto(itemEl) {
+            var name = socialFieldValue(itemEl, 'name');
+            var mode = socialFieldValue(itemEl, 'mode');
+            var input = socialField(itemEl, 'value');
+            if (input && name === 'email' && mode !== 'copy') {
+                input.value = String(input.value || '').replace(/^mailto:/i, '');
+            }
+        }
+
+        function updateSocialField(itemEl) {
+            var name = socialFieldValue(itemEl, 'name');
+            var mode = socialFieldValue(itemEl, 'mode') === 'copy' ? 'copy' : 'link';
+            var platform = socialPlatform(name) || platforms[0];
+
+            var titleEl = itemEl.querySelector('[data-social-title]');
+            if (titleEl) {
+                titleEl.textContent = platform && platform.label ? String(platform.label) : '社交链接';
+            }
+
+            var labelText = '链接';
+            var placeholder = platform && platform.placeholder ? String(platform.placeholder) : '填写链接';
+            if (mode === 'copy') {
+                labelText = '复制内容';
+                placeholder = '填写点击后要复制的内容';
+            } else if (name === 'email') {
+                labelText = '邮箱地址';
+                placeholder = 'name@example.com';
+            }
+
+            var valueField = itemEl.querySelector('[data-social-value-field]');
+            var labelEl = valueField ? valueField.querySelector('label') : null;
+            if (labelEl) {
+                labelEl.textContent = labelText;
+            }
+            var valueInput = socialField(itemEl, 'value');
+            if (valueInput) {
+                valueInput.setAttribute('aria-label', labelText);
+                valueInput.placeholder = placeholder;
+            }
+        }
+
+        function createSocialItem(item) {
+            item = item && typeof item === 'object' ? item : {};
+            var name = String(item.name || '').toLowerCase();
+            var matched = socialPlatform(name);
+            if (!matched) {
+                name = String(platforms[0].name);
+                matched = platforms[0];
+            }
+
+            var url = String(item.url || '').trim();
+            var copy = String(item.copy || '').trim();
+            var mode = copy !== '' && url === '' ? 'copy' : 'link';
+            var value = mode === 'copy' ? copy : url;
+            if (mode === 'link' && name === 'email') {
+                value = value.replace(/^mailto:/i, '');
+            }
+
+            var itemEl = socialEl('div', 'begonia-menu-item begonia-social-item');
+            itemEl.setAttribute('data-social-item', '');
+
+            var head = socialEl('div', 'begonia-menu-item-head');
+            var titleEl = socialEl('span', 'begonia-menu-item-title');
+            titleEl.setAttribute('data-social-title', '');
+            titleEl.textContent = matched.label || '社交链接';
+            head.appendChild(titleEl);
+
+            var actions = socialEl('div', 'begonia-menu-item-actions');
+            [
+                ['up', '上移', ''],
+                ['down', '下移', ''],
+                ['delete', '删除', 'begonia-menu-btn--danger']
+            ].forEach(function (spec) {
+                var button = socialEl('button', 'begonia-menu-btn' + (spec[2] ? ' ' + spec[2] : ''));
+                button.type = 'button';
+                button.setAttribute('data-social-action', spec[0]);
+                button.textContent = spec[1];
+                actions.appendChild(button);
+            });
+            head.appendChild(actions);
+            itemEl.appendChild(head);
+
+            var fields = socialEl('div', 'begonia-menu-fields');
+
+            var platformField = socialEl('div', 'begonia-menu-field');
+            var platformLabel = socialEl('label');
+            platformLabel.textContent = '平台';
+            platformField.appendChild(platformLabel);
+            var platformSelect = socialEl('select');
+            platformSelect.setAttribute('data-social-field', 'name');
+            platformSelect.setAttribute('aria-label', '平台');
+            platforms.forEach(function (platform) {
+                var option = document.createElement('option');
+                option.value = String(platform.name);
+                option.textContent = String(platform.label || platform.name);
+                if (String(platform.name) === name) {
+                    option.selected = true;
+                }
+                platformSelect.appendChild(option);
+            });
+            platformField.appendChild(platformSelect);
+            fields.appendChild(platformField);
+
+            var modeField = socialEl('div', 'begonia-menu-field');
+            var modeLabel = socialEl('label');
+            modeLabel.textContent = '点击后';
+            modeField.appendChild(modeLabel);
+            var modeSelect = socialEl('select');
+            modeSelect.setAttribute('data-social-field', 'mode');
+            modeSelect.setAttribute('aria-label', '点击后');
+            [
+                ['link', '打开链接'],
+                ['copy', '复制内容']
+            ].forEach(function (opt) {
+                var option = document.createElement('option');
+                option.value = opt[0];
+                option.textContent = opt[1];
+                if (opt[0] === mode) {
+                    option.selected = true;
+                }
+                modeSelect.appendChild(option);
+            });
+            modeField.appendChild(modeSelect);
+            fields.appendChild(modeField);
+
+            var valueField = socialEl('div', 'begonia-menu-field begonia-menu-field--full');
+            valueField.setAttribute('data-social-value-field', '');
+            var valueLabel = socialEl('label');
+            valueLabel.textContent = '链接';
+            valueField.appendChild(valueLabel);
+            var valueInput = socialEl('input');
+            valueInput.type = 'text';
+            valueInput.setAttribute('data-social-field', 'value');
+            valueInput.setAttribute('aria-label', '链接');
+            valueInput.value = value;
+            valueField.appendChild(valueInput);
+            fields.appendChild(valueField);
+
+            itemEl.appendChild(fields);
+            updateSocialField(itemEl);
+            return itemEl;
+        }
+
+        function serializeSocialItem(itemEl) {
+            var name = socialFieldValue(itemEl, 'name') || String(platforms[0].name);
+            var mode = socialFieldValue(itemEl, 'mode') === 'copy' ? 'copy' : 'link';
+            var value = socialFieldValue(itemEl, 'value');
+            var url = '';
+            var copy = '';
+            if (mode === 'copy') {
+                copy = value;
+            } else {
+                url = ensureSocialUrl(name, value);
+            }
+            return {
+                name: name,
+                url: url,
+                copy: copy
+            };
+        }
+
+        function serializeSocials() {
+            var items = [];
+            Array.prototype.forEach.call(socialsList.children, function (itemEl) {
+                if (itemEl.hasAttribute && itemEl.hasAttribute('data-social-item')) {
+                    items.push(serializeSocialItem(itemEl));
+                }
+            });
+            return items;
+        }
+
+        function syncSocials() {
+            var data = serializeSocials();
+            if (socialsInput) {
+                socialsInput.value = JSON.stringify(data);
+            }
+            if (socialsEmpty) {
+                socialsEmpty.hidden = data.length > 0;
+            }
+        }
+
+        initialSocials.forEach(function (item) {
+            socialsList.appendChild(createSocialItem(item));
+        });
+        syncSocials();
+
+        if (socialsAdd) {
+            socialsAdd.addEventListener('click', function () {
+                var itemEl = createSocialItem({name: String(platforms[0].name), url: '', copy: ''});
+                socialsList.appendChild(itemEl);
+                syncSocials();
+                var platformSelect = socialField(itemEl, 'name');
+                if (platformSelect) {
+                    platformSelect.focus();
+                }
+            });
+        }
+
+        socialsEditor.addEventListener('click', function (event) {
+            var button = event.target.closest ? event.target.closest('[data-social-action]') : null;
+            if (!button) {
+                return;
+            }
+            var itemEl = button.closest('[data-social-item]');
+            if (!itemEl) {
+                return;
+            }
+            var action = button.getAttribute('data-social-action');
+            if (action === 'delete') {
+                itemEl.parentNode.removeChild(itemEl);
+            } else if (action === 'up') {
+                var previous = itemEl.previousElementSibling;
+                if (previous && previous.hasAttribute('data-social-item')) {
+                    itemEl.parentNode.insertBefore(itemEl, previous);
+                }
+            } else if (action === 'down') {
+                var next = itemEl.nextElementSibling;
+                if (next && next.hasAttribute('data-social-item')) {
+                    itemEl.parentNode.insertBefore(next, itemEl);
+                }
+            }
+            syncSocials();
+        });
+
+        function handleSocialChange(event) {
+            var target = event.target;
+            if (!target || !target.getAttribute) {
+                return;
+            }
+            var itemEl = target.closest ? target.closest('[data-social-item]') : null;
+            if (!itemEl) {
+                return;
+            }
+            var field = target.getAttribute('data-social-field');
+            if (field === 'name' || field === 'mode') {
+                stripSocialMailto(itemEl);
+            }
+            if (field) {
+                updateSocialField(itemEl);
+                syncSocials();
+            }
+        }
+
+        socialsEditor.addEventListener('input', handleSocialChange);
+        socialsEditor.addEventListener('change', handleSocialChange);
+
+        var socialsForm = root.querySelector('.begonia-settings-form');
+        if (socialsForm) {
+            socialsForm.addEventListener('submit', syncSocials);
+        }
+    })();
+
     /* ---------- 标签页可视化编辑器 ---------- */
 
     var editor = root.querySelector('[data-begonia-menu-editor]');
@@ -206,7 +875,7 @@
         var nameInput = ownField(itemEl, 'name');
         var title = itemEl.querySelector('[data-menu-title]');
         if (title) {
-            var fallback = itemEl.getAttribute('data-level') === '1' ? '标签页' : '子项';
+            var fallback = itemEl.getAttribute('data-level') === '1' ? '菜单项' : '子项';
             title.textContent = nameInput && nameInput.value.trim() ? nameInput.value.trim() : fallback;
         }
     }
@@ -227,11 +896,11 @@
     function createPageSelect() {
         var select = createElement('select');
         select.setAttribute('data-menu-page-select', '');
-        select.setAttribute('aria-label', '从自定义页面选择链接');
+        select.setAttribute('aria-label', '从已有页面选择链接');
 
         var placeholder = document.createElement('option');
         placeholder.value = '';
-        placeholder.textContent = '选择自定义页面…';
+        placeholder.textContent = '选择已有页面…';
         select.appendChild(placeholder);
 
         pages.forEach(function (page) {
@@ -240,7 +909,7 @@
             }
             var option = document.createElement('option');
             option.value = String(page.url);
-            option.textContent = String(page.title || page.slug || '') + ' · ' + String(page.url);
+            option.textContent = String(page.title || '未命名页面');
             select.appendChild(option);
         });
 
@@ -265,7 +934,7 @@
         var head = createElement('div', 'begonia-menu-item-head');
         var title = createElement('span', 'begonia-menu-item-title');
         title.setAttribute('data-menu-title', '');
-        title.textContent = String(item.name || '').trim() || (level > 1 ? '子项' : '标签页');
+        title.textContent = String(item.name || '').trim() || (level > 1 ? '子项' : '菜单项');
         head.appendChild(title);
 
         var actions = createElement('div', 'begonia-menu-item-actions');
@@ -300,7 +969,7 @@
         iconInput.setAttribute('data-menu-field', 'icon');
         iconInput.setAttribute('list', 'begonia-menu-icon-list');
         iconInput.setAttribute('aria-label', '图标');
-        iconInput.placeholder = 'fa-solid fa-house';
+        iconInput.placeholder = '选择图标';
         iconInput.value = String(item.icon || '');
         iconRow.appendChild(iconPreview);
         iconRow.appendChild(iconInput);
@@ -323,7 +992,7 @@
         urlInput.type = 'text';
         urlInput.setAttribute('data-menu-field', 'url');
         urlInput.setAttribute('aria-label', '链接');
-        urlInput.placeholder = '/ 或 https://example.com';
+        urlInput.placeholder = '填写链接';
         urlInput.value = String(item.url || '');
         linkRow.appendChild(urlInput);
         linkRow.appendChild(createPageSelect());
@@ -421,7 +1090,7 @@
         if (action === 'delete') {
             var childrenWrap = ownChildrenContainer(itemEl);
             if (parent === menuList && childrenWrap && childrenWrap.children.length > 0) {
-                if (!window.confirm('确定删除该标签页及其子项吗？')) {
+                if (!window.confirm('确定删除这个菜单项及其子项吗？')) {
                     return;
                 }
             }

@@ -8,6 +8,8 @@
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 
 define('BEGONIA_VERSION', '0.1.0');
+// 记录主题加载时的输出缓冲层级（PHP 可能开启 output_buffering），错误响应时只清理其上的缓冲
+$GLOBALS['__begonia_ob_level'] = ob_get_level();
 define('BEGONIA_DIR', dirname(__DIR__));
 define('BEGONIA_CORE_DIR', __DIR__);
 
@@ -37,25 +39,37 @@ if (BEGONIA_DEBUG) {
 unset($begoniaRuntimeConfig, $begoniaRuntimeConfigFile, $loadedConfig, $begoniaMode);
 
 require_once BEGONIA_CORE_DIR . '/helpers.php';
+require_once BEGONIA_CORE_DIR . '/avatar.php';
 require_once BEGONIA_CORE_DIR . '/query/base.php';
 require_once BEGONIA_CORE_DIR . '/query/normalize.php';
 require_once BEGONIA_CORE_DIR . '/query/posts.php';
+require_once BEGONIA_CORE_DIR . '/query/pages.php';
 require_once BEGONIA_CORE_DIR . '/query/comments.php';
+require_once BEGONIA_CORE_DIR . '/comment.php';
+require_once BEGONIA_CORE_DIR . '/comment-meta.php';
 require_once BEGONIA_CORE_DIR . '/query/terms.php';
 require_once BEGONIA_CORE_DIR . '/query/pagination.php';
 require_once BEGONIA_CORE_DIR . '/query/stats.php';
 require_once BEGONIA_CORE_DIR . '/placeholder.php';
+require_once BEGONIA_CORE_DIR . '/moment.php';
+require_once BEGONIA_CORE_DIR . '/permalink.php';
 require_once BEGONIA_CORE_DIR . '/theme-fields.php';
 require_once BEGONIA_CORE_DIR . '/theme-config/about.php';
 require_once BEGONIA_CORE_DIR . '/theme-config/menu.php';
+require_once BEGONIA_CORE_DIR . '/theme-config/carousel.php';
+require_once BEGONIA_CORE_DIR . '/theme-config/socials.php';
 require_once BEGONIA_CORE_DIR . '/theme-config/schema.php';
+require_once BEGONIA_CORE_DIR . '/theme-config/features.php';
 require_once BEGONIA_CORE_DIR . '/theme-config/store.php';
 require_once BEGONIA_CORE_DIR . '/admin.php';
 require_once BEGONIA_CORE_DIR . '/route.php';
 require_once BEGONIA_CORE_DIR . '/error.php';
 require_once BEGONIA_CORE_DIR . '/api/stats.php';
+require_once BEGONIA_CORE_DIR . '/api/comments.php';
 require_once BEGONIA_CORE_DIR . '/api/debug.php';
 
+begonia_avatar_boot();
+begonia_comment_meta_boot();
 begonia_admin_boot();
 begonia_error_boot();
 begonia_route_boot();

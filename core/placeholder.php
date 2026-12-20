@@ -344,8 +344,11 @@ function begonia_page_post($post = null)
     ]);
 }
 
-function begonia_page_page_hero()
+function begonia_page_page_hero($post = null)
 {
+    if (is_array($post)) {
+        return begonia_page_page_hero_post($post);
+    }
     $post = [
         'title'        => '关于',
         'summary'      => '',
@@ -386,6 +389,55 @@ function begonia_page_page_hero()
         'toc_headings'   => $post['headings'],
         'comments_enabled' => true,
         'post'           => $post,
+    ]);
+}
+
+/**
+ * 「带顶部大图的自定义页」页面上下文（由真实 Typecho 独立页构造）
+ */
+function begonia_page_page_hero_post(array $post)
+{
+    $descriptionSource = trim((string)($post['seo_description'] ?? ''));
+    if ($descriptionSource === '') {
+        $descriptionSource = trim((string)($post['summary'] ?? ''));
+    }
+    if ($descriptionSource === '') {
+        $descriptionSource = trim((string)begonia_config('site.description', ''));
+    }
+    $keywords = trim((string)($post['seo_keywords'] ?? ''));
+    if ($keywords === '') {
+        $keywords = trim((string)begonia_config('site.keywords', ''));
+    }
+    $author = trim((string)($post['author'] ?? ''));
+    if ($author === '') {
+        $author = (string)begonia_config('site.author', '');
+    }
+    $path = (string)($post['url'] ?? '/');
+    if ($path === '') {
+        $path = '/';
+    }
+    return begonia_page_base([
+        'route'             => 'page:hero',
+        'title'             => trim((string)($post['title'] ?? '')),
+        'description'       => begonia_truncate($descriptionSource, 160),
+        'keywords'          => $keywords,
+        'author'            => $author,
+        'section'           => 'custom',
+        'canonical_path'    => $path,
+        'cover'             => begonia_post_cover($post, 0),
+        'body_class'        => 'has-post-hero',
+        'main_class'        => 'main--post',
+        'show_footer_cover' => true,
+        'menu_active'       => $path,
+        'sidebar_toc'       => true,
+        'toc_headings'      => $post['headings'] ?? [],
+        'comments_enabled'  => true,
+        'allow_comment'     => array_key_exists('allow_comment', $post) ? (bool)$post['allow_comment'] : true,
+        'date_iso'          => (string)($post['date'] ?? ''),
+        'lastmod_iso'       => (string)($post['lastmod'] ?? ''),
+        'tags'              => $post['tags'] ?? [],
+        'post_cid'          => isset($post['cid']) ? (int)$post['cid'] : 0,
+        'post'              => $post,
     ]);
 }
 
@@ -434,8 +486,11 @@ function begonia_page_page_default()
     ]);
 }
 
-function begonia_page_archives()
+function begonia_page_archives($post = null)
 {
+    if (is_array($post)) {
+        return begonia_page_archives_post($post);
+    }
     return begonia_page_base([
         'route'          => 'archives',
         'title'          => '归档',
@@ -445,6 +500,49 @@ function begonia_page_archives()
         'main_class'     => 'main--archive',
         'show_footer_cover' => true,
         'menu_active'    => '/archives/',
+    ]);
+}
+
+/**
+ * 归档页页面上下文（由真实 Typecho 独立页构造）
+ */
+function begonia_page_archives_post(array $post)
+{
+    $title = trim((string)($post['title'] ?? ''));
+    if ($title === '') {
+        $title = '归档';
+    }
+    $descriptionSource = trim((string)($post['seo_description'] ?? ''));
+    if ($descriptionSource === '') {
+        $descriptionSource = trim((string)($post['summary'] ?? ''));
+    }
+    if ($descriptionSource === '') {
+        $descriptionSource = trim((string)begonia_config('site.description', ''));
+    }
+    $keywords = trim((string)($post['seo_keywords'] ?? ''));
+    if ($keywords === '') {
+        $keywords = trim((string)begonia_config('site.keywords', ''));
+    }
+    $author = trim((string)($post['author'] ?? ''));
+    if ($author === '') {
+        $author = (string)begonia_config('site.author', '');
+    }
+    $path = (string)($post['url'] ?? '/archives');
+    if ($path === '') {
+        $path = '/archives';
+    }
+    return begonia_page_base([
+        'route'             => 'archives',
+        'title'             => $title,
+        'description'       => begonia_truncate($descriptionSource, 160),
+        'keywords'          => $keywords,
+        'author'            => $author,
+        'section'           => 'archives',
+        'canonical_path'    => $path,
+        'body_class'        => 'has-post-hero',
+        'main_class'        => 'main--archive',
+        'show_footer_cover' => true,
+        'menu_active'       => $path,
     ]);
 }
 
@@ -462,17 +560,32 @@ function begonia_page_search()
     ]);
 }
 
-function begonia_page_moments()
+function begonia_page_moments($currentPage = 1)
 {
+    $currentPage = max(1, (int)$currentPage);
+    $canonicalPath = function_exists('begonia_query_moments_page_path')
+        ? begonia_query_moments_page_path($currentPage)
+        : ($currentPage > 1 ? '/moments/page/' . $currentPage . '/' : '/moments/');
     return begonia_page_base([
         'route'          => 'moments',
         'title'          => '动态',
         'description'    => '记录一些不成篇的短念头。',
         'section'        => 'moments',
-        'canonical_path' => '/moments/',
+        'canonical_path' => $canonicalPath,
         'show_footer_cover' => true,
-        'menu_active'    => '/moments/',
+        'menu_active'    => begonia_page_moments_list_path(),
     ]);
+}
+
+/**
+ * 动态列表首页路径（菜单高亮用，跟随独立页面链接样式）
+ */
+function begonia_page_moments_list_path()
+{
+    if (function_exists('begonia_query_moments_page_path')) {
+        return begonia_query_moments_page_path(1);
+    }
+    return '/moments/';
 }
 
 function begonia_page_moment_detail($slug = '2026-12-06-194854')
@@ -491,7 +604,7 @@ function begonia_page_moment_detail($slug = '2026-12-06-194854')
         'section'        => 'moments',
         'canonical_path' => $moment['url'],
         'show_footer_cover' => true,
-        'menu_active'    => '/moments/',
+        'menu_active'    => begonia_page_moments_list_path(),
         'comments_enabled' => true,
         'date_iso'       => $moment['date'],
         'lastmod_iso'    => $moment['date'],
@@ -505,11 +618,8 @@ function begonia_page_moment_detail($slug = '2026-12-06-194854')
  */
 function begonia_page_moment_detail_post(array $post)
 {
-    $dt = begonia_timestamp_datetime((int)($post['created'] ?? time()));
-    $title = trim((string)($post['title'] ?? ''));
-    if ($title === '') {
-        $title = $dt->format('Y年n月j日 H:i') . ' 的动态';
-    }
+    $moment = begonia_query_moment_item($post);
+    $title = $moment['title'];
     $descriptionSource = trim((string)($post['seo_description'] ?? ''));
     if ($descriptionSource === '') {
         $descriptionSource = trim((string)($post['summary'] ?? ''));
@@ -528,15 +638,6 @@ function begonia_page_moment_detail_post(array $post)
     if ($author === '') {
         $author = (string)begonia_config('site.author', '');
     }
-    $moment = [
-        'slug'         => (string)($post['slug'] ?? ''),
-        'title'        => $title,
-        'date'         => (string)($post['date'] ?? ''),
-        'date_text'    => $dt->format('Y-m-d H:i'),
-        'url'          => (string)($post['url'] ?? ''),
-        'content_html' => (string)($post['body_html'] ?? ''),
-        'images'       => $post['images'] ?? [],
-    ];
     return begonia_page_base([
         'route'          => 'moment:' . ($post['slug'] ?? ''),
         'title'          => $title,
@@ -549,7 +650,7 @@ function begonia_page_moment_detail_post(array $post)
         'canonical_path' => (string)($post['url'] ?? '/'),
         'cover'          => begonia_post_cover($post, 0),
         'show_footer_cover' => true,
-        'menu_active'    => '/moments/',
+        'menu_active'    => begonia_page_moments_list_path(),
         'comments_enabled' => true,
         'allow_comment'  => array_key_exists('allow_comment', $post) ? (bool)$post['allow_comment'] : true,
         'date_iso'       => (string)($post['date'] ?? ''),
@@ -576,8 +677,11 @@ function begonia_page_categories()
     ]);
 }
 
-function begonia_page_tags()
+function begonia_page_tags($post = null)
 {
+    if (is_array($post)) {
+        return begonia_page_tags_post($post);
+    }
     return begonia_page_base([
         'route'          => 'tags',
         'title'          => '标签',
@@ -589,6 +693,50 @@ function begonia_page_tags()
         'show_footer_cover' => true,
         'hide_sidebar_tags' => true,
         'menu_active'    => '/tags/',
+    ]);
+}
+
+/**
+ * 标签索引页页面上下文（由真实 Typecho 独立页构造）
+ */
+function begonia_page_tags_post(array $post)
+{
+    $title = trim((string)($post['title'] ?? ''));
+    if ($title === '') {
+        $title = '标签';
+    }
+    $descriptionSource = trim((string)($post['seo_description'] ?? ''));
+    if ($descriptionSource === '') {
+        $descriptionSource = trim((string)($post['summary'] ?? ''));
+    }
+    if ($descriptionSource === '') {
+        $descriptionSource = trim((string)begonia_config('site.description', ''));
+    }
+    $keywords = trim((string)($post['seo_keywords'] ?? ''));
+    if ($keywords === '') {
+        $keywords = trim((string)begonia_config('site.keywords', ''));
+    }
+    $author = trim((string)($post['author'] ?? ''));
+    if ($author === '') {
+        $author = (string)begonia_config('site.author', '');
+    }
+    $path = (string)($post['url'] ?? '/tags');
+    if ($path === '') {
+        $path = '/tags';
+    }
+    return begonia_page_base([
+        'route'             => 'tags',
+        'title'             => $title,
+        'description'       => begonia_truncate($descriptionSource, 160),
+        'keywords'          => $keywords,
+        'author'            => $author,
+        'section'           => 'tags',
+        'canonical_path'    => $path,
+        'body_class'        => 'has-post-hero',
+        'main_class'        => 'main--taxonomy',
+        'show_footer_cover' => true,
+        'hide_sidebar_tags' => true,
+        'menu_active'       => $path,
     ]);
 }
 

@@ -12,6 +12,10 @@ $name = begonia_config('site.author', '');
 // 阶段一评论区骨架始终展示（与现网启用 Waline 时的 DOM 一致）
 $commentsEnabled = true;
 $images = $moment['images'] ?? [];
+$columns = (int)($moment['columns'] ?? 3);
+if ($columns !== 2) {
+    $columns = 3;
+}
 ?>
 <article class="moment-item"
   data-lightbox-group
@@ -39,7 +43,7 @@ $images = $moment['images'] ?? [];
 <?php endif; ?>
 
 <?php if ($images): ?>
-        <div class="moment-images">
+        <div class="moment-images moment-images--cols-<?php echo $columns; ?>">
 <?php foreach ($images as $image): ?>
 <?php
     $src = is_array($image) ? ($image['src'] ?? '') : $image;
@@ -69,7 +73,7 @@ $images = $moment['images'] ?? [];
                 <span>评论</span>
 <?php else: ?>
                 <span class="visually-hidden">评论：</span>
-                <span data-post-stat="comments">—</span>
+                <span data-post-stat="comments"><?php echo begonia_format_number($moment['comments_num'] ?? 0, false); ?></span>
 <?php endif; ?>
             </a>
 <?php endif; ?>
@@ -83,7 +87,7 @@ $images = $moment['images'] ?? [];
       </div>
 
 <?php if ($commentsEnabled && !$detail): ?>
-        <div class="moment-comments" data-moment-comments data-comment-path="<?php echo begonia_attr($moment['url']); ?>" hidden></div>
+        <div class="moment-comments" data-moment-comments data-comment-cid="<?php echo (int)($moment['cid'] ?? 0); ?>" data-comment-count="<?php echo (int)($moment['comments_num'] ?? 0); ?>" hidden></div>
 <?php endif; ?>
     </div>
   </div>

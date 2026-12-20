@@ -7,6 +7,15 @@
  * 颜色 / 间距 / 圆角统一使用 _tokens.scss 定义的 CSS 变量，自动跟随明暗主题。
  * --------------------------------------------------------------------------- */
 
+/* 动态配图：后台选择每行 2 / 3 张时的固定列数网格（覆盖迁移样式的自适应列数） */
+.moment-images--cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.moment-images--cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 /* 词条页简介：标题与统计行之间，压在整页背景图上 */
 .term-description {
   max-width: 42rem;
@@ -199,4 +208,66 @@
   .mobile-menu-category-toggle {
     transition: none;
   }
+}
+
+/* 评论区（Typecho 原生评论）：登录身份提示与待审核提示 */
+.post-comment-login {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-elevated);
+  color: var(--color-text-muted);
+  font-size: .8125rem;
+  line-height: 1.5;
+}
+
+.post-comment-login b {
+  color: var(--color-text);
+  font-weight: 500;
+}
+
+.post-comment-login a {
+  margin-left: auto;
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+.post-comment-login a:hover {
+  text-decoration: underline;
+}
+
+.post-comment-awaiting {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+  font-size: .75rem;
+  line-height: 1.5;
+}
+
+/* 评论者角色标签：评论列表复用迁移样式的 .post-comment-label，侧栏与动态评论预览补同款胶囊 */
+.comment-role,
+.moment-comment-role {
+  flex: none;
+  display: inline-block;
+  max-width: 8em;
+  padding: 1px 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-primary-highlight);
+  color: var(--color-primary);
+  font-size: .6875rem;
+  font-weight: 500;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: baseline;
+}
+
+.moment-comment-role {
+  margin: 0 2px 0 6px;
 }

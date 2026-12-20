@@ -44,6 +44,30 @@ function begonia_count_words($text)
 }
 
 /**
+ * 用户组映射（uid => group），用于评论者角色标签
+ *
+ * @return array<int, string>
+ */
+function begonia_query_user_groups_map()
+{
+    static $map = null;
+    if ($map !== null) {
+        return $map;
+    }
+    $map = [];
+    try {
+        $db = begonia_db();
+        $rows = $db->fetchAll($db->select('uid', 'group')->from('table.users'));
+        foreach ($rows as $row) {
+            $map[(int)$row['uid']] = trim((string)($row['group'] ?? ''));
+        }
+    } catch (\Throwable $e) {
+        $map = [];
+    }
+    return $map;
+}
+
+/**
  * 读取一批文章的自定义字段（cid => [name => value]）
  */
 function begonia_query_fields_map(array $cids)
@@ -103,6 +127,43 @@ function begonia_query_relations_map(array $cids)
 }
 
 /**
+ * 分类从顶级到自身的 slug 链（用于 {directory} 多级分类参数）
+ *
+ * @param int $mid
+ * @return array<int, string>
+ */
+function begonia_query_category_slug_chain($mid)
+{
+    static $map = null;
+    if ($map === null) {
+        $map = [];
+        try {
+            $db = begonia_db();
+            $rows = $db->fetchAll($db->select('mid', 'slug', 'parent')->from('table.metas')
+                ->where('table.metas.type = ?', 'category'));
+            foreach ($rows as $row) {
+                $map[(int)$row['mid']] = [
+                    'slug'   => (string)$row['slug'],
+                    'parent' => (int)($row['parent'] ?? 0),
+                ];
+            }
+        } catch (\Throwable $e) {
+            $map = [];
+        }
+    }
+
+    $chain = [];
+    $seen = [];
+    $current = (int)$mid;
+    while ($current > 0 && isset($map[$current]) && !isset($seen[$current])) {
+        $seen[$current] = true;
+        array_unshift($chain, $map[$current]['slug']);
+        $current = $map[$current]['parent'];
+    }
+    return $chain;
+}
+
+/**
  * 生成分类 / 标签词条的站内路径
  */
 function begonia_query_meta_path(array $meta)
@@ -111,8 +172,17 @@ function begonia_query_meta_path(array $meta)
     if ($type !== 'category' && $type !== 'tag') {
         return '';
     }
+    $params = $meta;
+    if (isset($params['slug'])) {
+        $params['slug'] = urlencode((string)$params['slug']);
+    }
+    if ($type === 'category') {
+        $mid = (int)($meta['mid'] ?? 0);
+        $chain = $mid > 0 ? begonia_query_category_slug_chain($mid) : [];
+        $params['directory'] = $chain ? implode('/', array_map('urlencode', $chain)) : '';
+    }
     try {
-        $path = \Typecho\Router::url($type, $meta);
+        $path = \Typecho\Router::url($type, $params);
     } catch (\Throwable $e) {
         return '';
     }

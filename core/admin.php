@@ -18,6 +18,12 @@ function begonia_admin_boot()
 {
     begonia_ensure_boot_hooks();
 
+    // 文章发布 / 保存过滤：
+    // 后台编辑页走 admin/common.php（__TYPECHO_ADMIN__ 已定义），
+    // 而表单提交动作走 index.php 的 /action/* 路由，不会定义 __TYPECHO_ADMIN__，
+    // 因此这里在两种请求下都注册。
+    \Typecho\Plugin::factory('Widget\Contents\Post\Edit')->write = 'begonia_admin_post_write';
+
     if (!defined('__TYPECHO_ADMIN__')) {
         return;
     }
@@ -27,6 +33,50 @@ function begonia_admin_boot()
     \Typecho\Plugin::factory('admin/header.php')->header = 'begonia_admin_header';
 
     begonia_admin_dispatch();
+}
+
+/**
+ * 文章保存 / 发布过滤：动态类型自动生成标题与缩略名，并把配图配置写入正文末尾标记
+ *
+ * 动态标题：YYYY-MM-DD HH:MM 的动态
+ * 动态 slug：moment-YYYY-MM-DD-HH-MM
+ * 配图配置来自编辑页隐藏字段 begonia_moment_json（{"images":[...],"columns":2|3}）；
+ * 字段存在时按它重建正文末尾的 %%JSON%% 标记，不存在时保留原正文不动。
+ *
+ * @param array $contents
+ * @param object|null $edit \Widget\Contents\Post\Edit
+ * @return array
+ */
+function begonia_admin_post_write($contents, $edit = null)
+{
+    if (!is_array($contents) || !is_object($edit) || !isset($edit->request)) {
+        return $contents;
+    }
+
+    $fields = $edit->request->getArray('fields');
+    $type = isset($fields['type']) ? trim((string)$fields['type']) : '';
+    if ($type !== 'moment') {
+        return $contents;
+    }
+
+    $created = !empty($contents['created']) ? (int)$contents['created'] : time();
+    $dt = begonia_timestamp_datetime($created);
+    $contents['title'] = $dt->format('Y-m-d H:i') . ' 的动态';
+    $contents['slug'] = 'moment-' . $dt->format('Y-m-d-H-i');
+
+    if (array_key_exists('begonia_moment_json', $_POST)) {
+        $raw = $_POST['begonia_moment_json'];
+        $config = is_string($raw) ? begonia_moment_normalize_config($raw) : null;
+        if ($config === null) {
+            $config = ['images' => [], 'columns' => 3];
+        }
+        $contents['text'] = begonia_moment_apply_text(
+            isset($contents['text']) ? (string)$contents['text'] : '',
+            $config
+        );
+    }
+
+    return $contents;
 }
 
 /**
@@ -135,6 +185,10 @@ function begonia_admin_routes()
             'label'   => '主题设置',
             'handler' => 'begonia_admin_handle_settings',
         ],
+        'features' => [
+            'label'   => '功能设置',
+            'handler' => 'begonia_admin_handle_features',
+        ],
     ];
 }
 
@@ -186,7 +240,7 @@ function begonia_admin_dispatch()
 }
 
 /**
- * admin/header.php 的 header 过滤 Hook：追加后台样式与分类编辑页脚本
+ * admin/header.php 的 header 过滤 Hook：追加后台样式、分类编辑页与文章撰写页脚本
  *
  * @param string $header
  * @param string|null $unused
@@ -198,8 +252,12 @@ function begonia_admin_header($header, $unused = null)
     $isAdministrator = $user->pass('administrator', true);
     $isCategoryPage = begonia_admin_is_page('category.php');
     $canEditCategory = $isCategoryPage && $user->pass('editor', true);
+    $isPostPage = begonia_admin_is_page('write-post.php');
+    $canEditPost = $isPostPage && $user->pass('contributor', true);
+    $isCommentsPage = begonia_admin_is_page('manage-comments.php');
+    $canManageComments = $isCommentsPage && $user->pass('editor', true);
 
-    if (!$isAdministrator && !$canEditCategory) {
+    if (!$isAdministrator && !$canEditCategory && !$canEditPost && !$canManageComments) {
         return $header;
     }
 
@@ -224,6 +282,30 @@ function begonia_admin_header($header, $unused = null)
         );
         $header .= "\n" . '<script>window.begoniaCategoryFields = ' . $json . ';</script>';
         $scriptUrl = begonia_admin_asset_url('category-fields.js');
+        $header .= "\n" . '<script src="' . begonia_attr($scriptUrl) . '" defer></script>';
+    }
+
+    if ($canEditPost) {
+        $momentPattern = function_exists('begonia_moment_link_pattern')
+            ? begonia_moment_link_pattern()
+            : '/moments/{cid}.html';
+        $config = [
+            'now'             => begonia_timestamp_datetime(time())->format('Y-m-d H:i'),
+            'marker'          => begonia_moment_marker(),
+            'momentPattern'   => begonia_route_url($momentPattern),
+            'momentDatetimes' => function_exists('begonia_moment_datetime_map')
+                ? (object)begonia_moment_datetime_map()
+                : (object)[],
+            'maxImages'       => 36,
+        ];
+        $json = json_encode(
+            $config,
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+            | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+            | JSON_INVALID_UTF8_SUBSTITUTE
+        );
+        $header .= "\n" . '<script>window.begoniaPostFields = ' . $json . ';</script>';
+        $scriptUrl = begonia_admin_asset_url('post-fields.js');
         $header .= "\n" . '<script src="' . begonia_attr($scriptUrl) . '" defer></script>';
     }
 
@@ -355,5 +437,43 @@ function begonia_admin_handle_settings()
     $formAction = $security->getAdminUrl('extending.php?__begonia=settings');
 
     require BEGONIA_DIR . '/admin/theme-settings.php';
+    exit;
+}
+
+/**
+ * 处理「功能设置」页面：权限校验、保存提交、渲染页面
+ */
+function begonia_admin_handle_features()
+{
+    $options = \Widget\Options::alloc();
+    $user = \Widget\User::alloc();
+    $security = \Widget\Security::alloc();
+    $menu = \Widget\Menu::alloc();
+    $request = $options->request;
+    $response = $options->response;
+
+    $user->pass('administrator');
+    begonia_admin_reset_menu_state($menu);
+
+    if ($request->isPost()) {
+        $security->protect();
+        $result = begonia_feature_config_save_request($request);
+        if ($result['ok']) {
+            \Widget\Notice::alloc()->set('功能设置已经保存', 'success');
+            $response->redirect(begonia_admin_route_url('features'));
+        }
+        \Widget\Notice::alloc()->set($result['errors'], 'error');
+        $values = $result['values'];
+    } else {
+        $values = begonia_feature_config_values();
+    }
+
+    $menu->title = '功能设置';
+    $menu->addLink = null;
+
+    $schema = begonia_feature_config_schema();
+    $formAction = $security->getAdminUrl('extending.php?__begonia=features');
+
+    require BEGONIA_DIR . '/admin/feature-settings.php';
     exit;
 }

@@ -44,6 +44,18 @@ $isMoment = false;
 
 if ($currentPost) {
     $isMoment = ($currentPost['type'] ?? 'post') === 'moment';
+    if (
+        $isMoment
+        && $fromRequest
+        && PHP_SAPI !== 'cli'
+        && empty($GLOBALS['__begonia_moment_route'])
+        && !defined('__TYPECHO_ADMIN__')
+    ) {
+        // 动态只能通过说说专属链接访问，普通文章链接一律 404；
+        // 后台预览（admin/preview.php）保留正常渲染
+        begonia_error_respond(404, 'not_found', '页面未找到');
+        exit;
+    }
     $commentsData = begonia_query_post_comments($currentPost['cid']);
 
     // 阅读量改由前端 JS 调用 /api/stats/visits 累计，PHP 渲染不计数

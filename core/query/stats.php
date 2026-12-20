@@ -135,29 +135,44 @@ function begonia_stats_touch_visitor_day($db, $visitor, $today)
  */
 function begonia_stats_register_visitor($db, $visitor, $isNewCookie, $today, $now)
 {
-    if ($isNewCookie) {
-        try {
-            $db->query($db->insert('table.begonia_stats_visitors')->rows([
-                'visitor'    => $visitor,
-                'first_seen' => (int)$now,
-                'last_date'  => $today,
-            ]));
+    if (!$isNewCookie) {
+        if (begonia_stats_touch_visitor_day($db, $visitor, $today)) {
             return true;
-        } catch (\Throwable $e) {
-            // 并发 / 历史数据导致主键冲突时，按已有访客继续处理；其他错误再抛
-            $exists = $db->fetchRow(
-                $db->select('visitor')
-                    ->from('table.begonia_stats_visitors')
-                    ->where('visitor = ?', $visitor)
-                    ->limit(1)
-            );
-            if (!$exists) {
-                throw $e;
-            }
+        }
+
+        // 已有 Cookie 但访客表中没有记录（例如统计表被清理）时补建，
+        // 否则该访客之后的访问只会更新 0 行，永远不会再被计入访客数
+        $exists = $db->fetchRow(
+            $db->select('visitor')
+                ->from('table.begonia_stats_visitors')
+                ->where('visitor = ?', $visitor)
+                ->limit(1)
+        );
+        if ($exists) {
+            return false;
         }
     }
 
-    return begonia_stats_touch_visitor_day($db, $visitor, $today);
+    try {
+        $db->query($db->insert('table.begonia_stats_visitors')->rows([
+            'visitor'    => $visitor,
+            'first_seen' => (int)$now,
+            'last_date'  => $today,
+        ]));
+        return true;
+    } catch (\Throwable $e) {
+        // 并发 / 历史数据导致主键冲突时，按已有访客继续处理；其他错误再抛
+        $exists = $db->fetchRow(
+            $db->select('visitor')
+                ->from('table.begonia_stats_visitors')
+                ->where('visitor = ?', $visitor)
+                ->limit(1)
+        );
+        if (!$exists) {
+            throw $e;
+        }
+        return begonia_stats_touch_visitor_day($db, $visitor, $today);
+    }
 }
 
 /**
@@ -224,6 +239,9 @@ function begonia_stats_record_visit()
  * 只读：不建表、不写计数；表尚未创建时由调用方（footer 组件 / API 写入流程）
  * 处理异常。API 在写入前会先调用 begonia_stats_ensure_tables()。
  *
+ * 累计访客为每日访客数之和（同一访客跨天回访会再次计入累计访客），
+ * 这样累计数会随每日回访增长，而不是只统计历史独立访客数。
+ *
  * @return array{today_visitors: int, today_views: int, total_visitors: int, total_views: int}
  */
 function begonia_stats_summary()
@@ -238,19 +256,17 @@ function begonia_stats_summary()
             ->limit(1)
     );
     $totalRow = $db->fetchRow(
-        $db->select(['SUM(views)' => 'total'])
-            ->from('table.begonia_stats_daily')
-    );
-    $visitorRow = $db->fetchRow(
-        $db->select(['COUNT(*)' => 'total'])
-            ->from('table.begonia_stats_visitors')
+        $db->select(
+            ['SUM(views)' => 'total_views'],
+            ['SUM(visitors)' => 'total_visitors']
+        )->from('table.begonia_stats_daily')
     );
 
     return [
         'today_visitors' => (int)($todayRow['visitors'] ?? 0),
         'today_views'    => (int)($todayRow['views'] ?? 0),
-        'total_visitors' => (int)($visitorRow['total'] ?? 0),
-        'total_views'    => (int)($totalRow['total'] ?? 0),
+        'total_visitors' => (int)($totalRow['total_visitors'] ?? 0),
+        'total_views'    => (int)($totalRow['total_views'] ?? 0),
     ];
 }
 

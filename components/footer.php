@@ -7,7 +7,7 @@ if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 $page = $vars['page'];
 $f = begonia_config('footer', []);
 $site = begonia_config('site', []);
-$year = (int)date('Y');
+$year = (int)begonia_timestamp_datetime(time())->format('Y');
 
 $coverURLs = [];
 if (!empty($page['show_footer_cover'])) {
@@ -53,7 +53,7 @@ if ($filings):
 <?php if (!empty($f['powered_by'])): ?>
     <p class="footer-line">
       Powered by <a class="footer-link" href="https://typecho.org/" target="_blank" rel="noopener">Typecho</a>
-      &amp; theme <a class="footer-link" href="https://github.com/Inaline/typecho-theme-begonia" target="_blank" rel="noopener">begonia</a>
+      &amp; theme <a class="footer-link" href="https://github.com/Inaline/typecho-theme-begonia" target="_blank" rel="noopener">Begonia</a>
     </p>
 <?php endif; ?>
 
@@ -97,10 +97,61 @@ if ($filings):
     </p>
 <?php endif; ?>
 
+<?php
+// 主题设置「自定义 HTML → 页脚链接下方 HTML」：放在 RSS | Sitemap 链接下方
+$footerLinksHtml = (string)begonia_config('custom_html.footer_links', '');
+if (trim($footerLinksHtml) !== '') {
+    echo $footerLinksHtml . "\n";
+}
+?>
+
+<?php
+$copyrightStartYear = 0;
+if (!empty($f['since'])) {
+    $sinceTimestamp = strtotime((string)$f['since']);
+    if ($sinceTimestamp !== false) {
+        $copyrightStartYear = (int)begonia_timestamp_datetime($sinceTimestamp)->format('Y');
+    }
+}
+if ($copyrightStartYear <= 0 && !empty($f['copyright_since'])) {
+    $copyrightStartYear = (int)$f['copyright_since'];
+}
+$copyrightYear = ($copyrightStartYear > 0 && $copyrightStartYear < $year)
+    ? $copyrightStartYear . '-' . $year
+    : (string)$year;
+$copyrightTemplate = trim((string)($f['copyright'] ?? ''));
+if ($copyrightTemplate === '') {
+    $copyrightTemplate = 'Copyright {year} {site}. All Rights Reserved.';
+}
+$siteUrl = (string)($site['base_url'] ?? '/');
+$siteTitle = (string)($site['title'] ?? '');
+$copyrightParts = preg_split('/(\{year\}|\{site\})/', $copyrightTemplate, -1, PREG_SPLIT_DELIM_CAPTURE);
+if (!is_array($copyrightParts)) {
+    $copyrightParts = [$copyrightTemplate];
+}
+$copyrightHtml = '';
+foreach ($copyrightParts as $part) {
+    if ($part === '{year}') {
+        $copyrightHtml .= begonia_e($copyrightYear);
+    } elseif ($part === '{site}') {
+        $copyrightHtml .= '<a class="footer-link footer-site" href="' . begonia_attr($siteUrl) . '">' . begonia_e($siteTitle) . '</a>';
+    } else {
+        $copyrightHtml .= begonia_e($part);
+    }
+}
+?>
     <p class="footer-line">
-      Copyright <?php echo (!empty($f['copyright_since']) && (int)$f['copyright_since'] < $year) ? (int)$f['copyright_since'] . '-' : ''; ?><?php echo $year; ?>
-      <a class="footer-link footer-site" href="<?php echo begonia_attr($site['base_url'] ?? '/'); ?>"><?php echo begonia_e($site['title'] ?? ''); ?></a>. All Rights Reserved.
+      <?php echo $copyrightHtml; ?>
+
     </p>
 
   </div>
 </footer>
+<?php
+// 主题设置「自定义 HTML → 页脚 HTML」：放在 </footer> 闭合标签之后
+$customFooterHtml = (string)begonia_config('custom_html.footer', '');
+if (trim($customFooterHtml) !== '') {
+    echo "\n" . $customFooterHtml . "\n";
+}
+?>
+

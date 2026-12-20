@@ -1,45 +1,72 @@
 <?php
 /**
- * 文章 / 页面评论区（对应 Hugo partials/post-comments.html）
+ * 文章 / 页面评论区（Typecho 原生评论）
  *
- * 文章页传入 page['comments_data'] 时直接服务端渲染 Typecho 真实评论列表；
- * 未传入（尚未迁移真实数据的占位页面）保留原骨架与加载占位。
+ * 服务端首先渲染当前页评论（首屏 / 无脚本可读），评论交互由主题脚本
+ * assets/js/comments.js 通过 /api/comments 接管：发表、回复、分页、排序、
+ * 刷新与 Markdown 预览。表情选择器暂保留结构、后续接入。
  */
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 
 $page = $vars['page'];
-$waline = begonia_config('waline', []);
-$pageSize = (int)($waline['page_size'] ?? 10);
-$avatarPrefix = $waline['avatar_prefix'] ?? 'https://weavatar.com/avatar/';
-$avatarParams = $waline['avatar_params'] ?? '';
-$emoji = $waline['emoji'] ?? [];
-$server = $waline['server'] ?? '';
-$commentPath = $page['canonical_path'] ?? '/';
-$emojiJson = json_encode(array_values($emoji), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG);
+$settings = begonia_comment_settings();
+$threaded = !empty($settings['threaded']);
+$cid = (int)($page['post_cid'] ?? 0);
 
 $commentsData = $page['comments_data'] ?? null;
-$isRealComments = is_array($commentsData);
+if ($cid > 0 && !is_array($commentsData)) {
+    $commentsData = begonia_query_post_comments($cid);
+}
+$isRealComments = $cid > 0 && is_array($commentsData);
+
 $commentTotal = $isRealComments ? (int)($commentsData['total'] ?? 0) : 0;
 $threads = $isRealComments ? ($commentsData['threads'] ?? []) : [];
-$allowComment = array_key_exists('allow_comment', $page) ? (bool)$page['allow_comment'] : true;
+$pageNum = $isRealComments ? max(1, (int)($commentsData['page'] ?? 1)) : 1;
+$pageSize = $isRealComments ? max(1, (int)($commentsData['page_size'] ?? $settings['page_size'])) : (int)$settings['page_size'];
+$totalPages = $isRealComments ? (int)($commentsData['total_pages'] ?? 0) : 0;
+$sort = $isRealComments ? (string)($commentsData['sort'] ?? $settings['order']) : (string)$settings['order'];
+if ($sort !== 'newest' && $sort !== 'oldest') {
+    $sort = 'newest';
+}
 
-$renderComment = function (array $comment, $isReply = false) use (&$renderComment) {
+$allowComment = $cid > 0
+    ? begonia_comment_can_post($cid)
+    : (array_key_exists('allow_comment', $page) ? (bool)$page['allow_comment'] : true);
+$commentToken = ($allowComment && $cid > 0) ? begonia_comment_token() : '';
+$viewer = begonia_comment_viewer();
+$isLoggedIn = $viewer !== null;
+$viewerName = $isLoggedIn ? (string)$viewer->screenName : '';
+$logoutUrl = $isLoggedIn ? (string)begonia_option('logoutUrl', '') : '';
+$requireMail = !empty($settings['require_mail']);
+$requireUrl = !empty($settings['require_url']);
+$rememberAuthor = $isLoggedIn ? '' : (string)\Typecho\Cookie::get('__typecho_remember_author', '');
+$rememberMail = $isLoggedIn ? '' : (string)\Typecho\Cookie::get('__typecho_remember_mail', '');
+$rememberUrl = $isLoggedIn ? '' : (string)\Typecho\Cookie::get('__typecho_remember_url', '');
+$rememberText = (string)\Typecho\Cookie::get('__typecho_remember_text', '');
+$avatarEnabled = !empty($settings['avatar']);
+$formAvatarMail = $isLoggedIn ? (string)$viewer->mail : $rememberMail;
+$formAvatarUrl = begonia_query_gravatar_url($formAvatarMail, 100);
+
+$renderComment = function (array $comment, $isReply = false, $rootId = 0) use (&$renderComment, $threaded, $allowComment) {
     $coid = (int)($comment['coid'] ?? 0);
+    if ($rootId <= 0) {
+        $rootId = $coid;
+    }
     $size = $isReply ? 32 : 40;
-    $avatar = begonia_query_gravatar_url($comment['mail'] ?? '', $size);
+    $avatar = $isReply
+        ? (string)($comment['avatar_small'] ?? ($comment['avatar'] ?? ''))
+        : (string)($comment['avatar'] ?? '');
     $author = (string)($comment['author'] ?? '匿名');
     $initial = (string)($comment['initial'] ?? '?');
-
+    $roleLabel = (string)($comment['role_label'] ?? '');
+    $roleKey = preg_replace('/[^a-z-]/', '', (string)($comment['role'] ?? ''));
+    $addr = (string)($comment['addr'] ?? '');
+    $commentOs = (string)($comment['os'] ?? '');
+    $commentBrowser = (string)($comment['browser'] ?? '');
+    $hasMeta = ($addr !== '' || $commentOs !== '' || $commentBrowser !== '');
+    $showActions = ($threaded && $allowComment);
     $contentHtml = (string)($comment['content_html'] ?? '');
-    if ($isReply && !empty($comment['reply_to_author'])) {
-        $mention = '<span class="post-comment-mention">@' . begonia_e((string)$comment['reply_to_author']) . '</span>';
-        if (preg_match('/<p([^>]*)>/i', $contentHtml, $m, PREG_OFFSET_CAPTURE)) {
-            $pos = $m[0][1] + strlen($m[0][0]);
-            $contentHtml = substr($contentHtml, 0, $pos) . $mention . ' ' . substr($contentHtml, $pos);
-        } else {
-            $contentHtml = $mention . ' ' . $contentHtml;
-        }
-    }
+    $status = (string)($comment['status'] ?? 'approved');
 ?>
 <article class="post-comment <?php echo $isReply ? 'post-comment--reply' : 'post-comment--thread'; ?>" id="comment-<?php echo $coid; ?>">
   <span class="post-comment-avatar" aria-hidden="true">
@@ -54,25 +81,48 @@ $renderComment = function (array $comment, $isReply = false) use (&$renderCommen
     <header class="post-comment-head">
       <span class="post-comment-identity">
         <span class="post-comment-author"><?php echo begonia_e($author); ?></span>
+<?php if ($roleLabel !== ''): ?>
+        <span class="post-comment-label<?php echo $roleKey !== '' ? ' post-comment-label--' . begonia_attr($roleKey) : ''; ?>"><?php echo begonia_e($roleLabel); ?></span>
+<?php endif; ?>
       </span>
       <time class="post-comment-time" datetime="<?php echo begonia_attr($comment['time_iso'] ?? ''); ?>" title="<?php echo begonia_attr($comment['time_title'] ?? ''); ?>"><?php echo begonia_e($comment['relative'] ?? ''); ?></time>
     </header>
 
     <div class="post-comment-bubble">
       <div class="post-comment-content" data-lightbox-group><?php echo $contentHtml; ?></div>
+<?php if ($status !== 'approved'): ?>
+      <p class="post-comment-awaiting">您的评论正等待审核。</p>
+<?php endif; ?>
+<?php if ($hasMeta || $showActions): ?>
       <div class="post-comment-bubble-foot">
+<?php if ($hasMeta): ?>
+        <ul class="post-comment-meta">
+<?php if ($addr !== ''): ?>
+          <li class="post-comment-meta-item" title="IP 归属地"><i class="fa-solid fa-location-dot" aria-hidden="true"></i><span><?php echo begonia_e($addr); ?></span></li>
+<?php endif; ?>
+<?php if ($commentOs !== ''): ?>
+          <li class="post-comment-meta-item" title="操作系统"><i class="<?php echo begonia_attr(begonia_comment_os_icon($commentOs)); ?>" aria-hidden="true"></i><span><?php echo begonia_e($commentOs); ?></span></li>
+<?php endif; ?>
+<?php if ($commentBrowser !== ''): ?>
+          <li class="post-comment-meta-item" title="浏览器"><i class="<?php echo begonia_attr(begonia_comment_browser_icon($commentBrowser)); ?>" aria-hidden="true"></i><span><?php echo begonia_e($commentBrowser); ?></span></li>
+<?php endif; ?>
+        </ul>
+<?php endif; ?>
+<?php if ($showActions): ?>
         <div class="post-comment-actions">
-          <a class="post-comment-reply" href="?replyTo=<?php echo $coid; ?>#comments" aria-label="回复 <?php echo begonia_attr($author); ?>">
+          <a class="post-comment-reply" href="?replyTo=<?php echo $coid; ?>#comments" data-comment-reply-id="<?php echo $coid; ?>" data-comment-reply-root="<?php echo $rootId; ?>" data-comment-reply-author="<?php echo begonia_attr($author); ?>" aria-label="回复 <?php echo begonia_attr($author); ?>">
             <i class="fa-solid fa-reply" aria-hidden="true"></i><span>回复</span>
           </a>
         </div>
+<?php endif; ?>
       </div>
+<?php endif; ?>
     </div>
 
 <?php if (!$isReply && !empty($comment['replies'])): ?>
     <div class="post-comment-replies">
 <?php foreach ($comment['replies'] as $reply): ?>
-      <?php $renderComment($reply, true); ?>
+      <?php $renderComment($reply, true, $rootId); ?>
 <?php endforeach; ?>
     </div>
 <?php endif; ?>
@@ -83,12 +133,23 @@ $renderComment = function (array $comment, $isReply = false) use (&$renderCommen
 ?>
 <section class="post-comments" id="comments" aria-labelledby="post-comments-title"
   data-post-comments
-  data-waline-server="<?php echo begonia_attr($server); ?>"
-  data-comment-path="<?php echo begonia_attr($commentPath); ?>"
+  data-comment-cid="<?php echo $cid; ?>"
+  data-comment-page="<?php echo $pageNum; ?>"
   data-comment-page-size="<?php echo $pageSize; ?>"
-  data-comment-avatar-prefix="<?php echo begonia_attr($avatarPrefix); ?>"
-  data-comment-avatar-params="<?php echo begonia_attr($avatarParams); ?>">
-  <script type="application/json" data-comment-emoji-config><?php echo $emojiJson; ?></script>
+  data-comment-total="<?php echo $commentTotal; ?>"
+  data-comment-total-pages="<?php echo $totalPages; ?>"
+  data-comment-sort="<?php echo begonia_attr($sort); ?>"
+  data-comment-token="<?php echo begonia_attr($commentToken); ?>"
+  data-comment-threaded="<?php echo $threaded ? '1' : '0'; ?>"
+  data-comment-allow="<?php echo $allowComment ? '1' : '0'; ?>"
+  data-comment-require-mail="<?php echo $requireMail ? '1' : '0'; ?>"
+  data-comment-require-url="<?php echo $requireUrl ? '1' : '0'; ?>"
+  data-comment-logged-in="<?php echo $isLoggedIn ? '1' : '0'; ?>"
+  data-avatar-enabled="<?php echo $avatarEnabled ? '1' : '0'; ?>"
+  data-avatar-base="<?php echo begonia_attr(begonia_avatar_base_url()); ?>"
+  data-avatar-default="<?php echo begonia_attr(begonia_avatar_default_value()); ?>"
+  data-avatar-params="<?php echo begonia_attr(begonia_avatar_params()); ?>"
+  data-avatar-qq="<?php echo begonia_avatar_qq_enabled() ? '1' : '0'; ?>">
 
   <hr class="post-comments-divider" aria-hidden="true">
 
@@ -103,23 +164,36 @@ $renderComment = function (array $comment, $isReply = false) use (&$renderCommen
   <form class="post-comment-form" aria-label="发表评论" data-comment-form>
     <div class="post-comment-form-main">
       <span class="post-comment-avatar" data-comment-avatar aria-hidden="true">
+<?php if ($formAvatarUrl !== ''): ?>
+        <img src="<?php echo begonia_attr($formAvatarUrl); ?>" alt="" width="40" height="40">
+<?php else: ?>
         <i class="fa-solid fa-user"></i>
+<?php endif; ?>
       </span>
 
       <div class="post-comment-form-body">
         <div class="post-comment-form-fields">
+<?php if ($isLoggedIn): ?>
+          <p class="post-comment-login">
+            <span>以 <b><?php echo begonia_e($viewerName); ?></b> 的身份发表评论</span>
+<?php if ($logoutUrl !== ''): ?>
+            <a href="<?php echo begonia_attr($logoutUrl); ?>">退出</a>
+<?php endif; ?>
+          </p>
+<?php else: ?>
           <label class="post-comment-field">
             <span class="post-comment-field-label">邮箱</span>
-            <input class="post-comment-input" type="email" name="mail" placeholder="必填" autocomplete="email" required>
+            <input class="post-comment-input" type="email" name="mail" value="<?php echo begonia_attr($rememberMail); ?>" placeholder="<?php echo $requireMail ? '必填' : '可选'; ?>" autocomplete="email"<?php echo $requireMail ? ' required' : ''; ?>>
           </label>
           <label class="post-comment-field">
             <span class="post-comment-field-label">昵称</span>
-            <input class="post-comment-input" type="text" name="nick" placeholder="必填" autocomplete="nickname" required>
+            <input class="post-comment-input" type="text" name="author" value="<?php echo begonia_attr($rememberAuthor); ?>" placeholder="必填" autocomplete="nickname" required>
           </label>
           <label class="post-comment-field">
             <span class="post-comment-field-label">网址</span>
-            <input class="post-comment-input" type="url" name="link" placeholder="可选" autocomplete="url">
+            <input class="post-comment-input" type="url" name="url" value="<?php echo begonia_attr($rememberUrl); ?>" placeholder="<?php echo $requireUrl ? '必填' : '可选'; ?>" autocomplete="url"<?php echo $requireUrl ? ' required' : ''; ?>>
           </label>
+<?php endif; ?>
         </div>
 
         <div class="post-comment-reply-hint" data-comment-reply hidden>
@@ -130,8 +204,8 @@ $renderComment = function (array $comment, $isReply = false) use (&$renderCommen
         </div>
 
         <div class="post-comment-editor" data-comment-editor>
-          <textarea class="post-comment-textarea" name="comment" rows="4" placeholder="说点什么吧…" aria-label="评论内容" aria-describedby="post-comment-counter" required></textarea>
-          <span class="post-comment-counter" id="post-comment-counter" data-comment-counter>0 字</span>
+          <textarea class="post-comment-textarea" name="text" rows="4" placeholder="说点什么吧…" aria-label="评论内容" aria-describedby="post-comment-counter" required><?php echo begonia_e($rememberText); ?></textarea>
+          <span class="post-comment-counter" id="post-comment-counter" data-comment-counter><?php echo mb_strlen($rememberText, 'UTF-8'); ?> 字</span>
         </div>
 
         <div class="post-comment-preview" data-comment-preview hidden>
@@ -139,7 +213,7 @@ $renderComment = function (array $comment, $isReply = false) use (&$renderCommen
         </div>
 
         <div class="post-comment-form-foot">
-          <div class="post-comment-emoji" data-comment-emoji-picker>
+          <div class="post-comment-emoji" data-comment-emoji-picker hidden>
             <button class="post-comment-tool post-comment-emoji-toggle" type="button" aria-label="插入表情" aria-haspopup="dialog" aria-expanded="false" aria-controls="post-comment-emoji-popup" data-comment-emoji-toggle>
               <i class="fa-regular fa-face-smile" aria-hidden="true"></i>
             </button>
@@ -174,8 +248,8 @@ $renderComment = function (array $comment, $isReply = false) use (&$renderCommen
   <div class="post-comments-bar">
     <h3 class="post-comments-list-title" data-comment-count><?php echo $isRealComments ? begonia_e(begonia_format_number($commentTotal, false) . ' 条评论') : '评论加载中…'; ?></h3>
     <div class="post-comments-toolbar" role="group" aria-label="评论排序与刷新">
-      <button class="post-comments-sort is-active" type="button" aria-pressed="true" data-comment-sort="newest">最新</button>
-      <button class="post-comments-sort" type="button" aria-pressed="false" data-comment-sort="oldest">最早</button>
+      <button class="post-comments-sort<?php echo $sort === 'newest' ? ' is-active' : ''; ?>" type="button" aria-pressed="<?php echo $sort === 'newest' ? 'true' : 'false'; ?>" data-comment-sort="newest">最新</button>
+      <button class="post-comments-sort<?php echo $sort === 'oldest' ? ' is-active' : ''; ?>" type="button" aria-pressed="<?php echo $sort === 'oldest' ? 'true' : 'false'; ?>" data-comment-sort="oldest">最早</button>
       <button class="post-comments-refresh" type="button" aria-label="刷新评论" data-comment-refresh>
         <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
       </button>
@@ -188,7 +262,7 @@ $renderComment = function (array $comment, $isReply = false) use (&$renderCommen
     <p class="post-comments-state">还没有评论，来抢沙发吧。</p>
 <?php else: ?>
 <?php foreach ($threads as $thread): ?>
-    <?php $renderComment($thread, false); ?>
+    <?php $renderComment($thread, false, (int)($thread['coid'] ?? 0)); ?>
 <?php endforeach; ?>
 <?php endif; ?>
 <?php else: ?>

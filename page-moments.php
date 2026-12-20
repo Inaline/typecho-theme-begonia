@@ -7,8 +7,18 @@
 
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 
-$page = begonia_page_moments();
-$moments = array_values(begonia_placeholder_moments());
+$currentPage = 1;
+if (is_object($this) && method_exists($this, 'getCurrentPage')) {
+    $currentPage = max(1, (int)$this->getCurrentPage());
+}
+$result = begonia_query_moments(['page' => $currentPage]);
+if ($currentPage > 1 && $currentPage > $result['total_pages']) {
+    begonia_error_respond(404, 'not_found', '页面未找到');
+    exit;
+}
+$moments = $result['moments'];
+$page = begonia_page_moments($currentPage);
+$pager = begonia_query_pager($result, 'moments');
 
 begonia_component('page-start.php', ['page' => $page, 'archive' => $this]);
 ?>
@@ -28,9 +38,9 @@ begonia_component('page-start.php', ['page' => $page, 'archive' => $this]);
 <?php endif; ?>
 <?php endforeach; ?>
       </div>
-<?php if (count($moments) > (int)begonia_config('pagination.page_size', 10)): ?>
+<?php if ($pager['total'] > 1): ?>
       <div class="moments-footer">
-        <?php begonia_component('pager.php', ['paginator' => ['total' => 1, 'current' => 1]]); ?>
+        <?php begonia_component('pager.php', ['paginator' => $pager]); ?>
       </div>
 <?php endif; ?>
 <?php else: ?>
