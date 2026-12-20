@@ -105,6 +105,7 @@ function begonia_route_definitions()
  *
  * 在 Typecho Router::dispatch() 之前接管：
  *  - /api/*                     REST API（JSON）
+ *  - Robots.txt / Sitemap / Sitemap.txt（路径来自「功能设置 → 永久链接」）
  *  - 说说详情路由（按「功能设置 → 永久链接」配置，仅 type=moment 的已发布文章）
  *  - 动态列表页与分页（列表页地址跟随独立页面链接样式，分页为 <列表页>/page/{n}/）
  */
@@ -124,6 +125,10 @@ function begonia_route_boot()
         return;
     }
 
+    if (begonia_route_dispatch_seo($path)) {
+        return;
+    }
+
     $momentCid = begonia_route_match_moment($path);
     if ($momentCid !== null) {
         begonia_route_render_moment($momentCid);
@@ -134,6 +139,119 @@ function begonia_route_boot()
     if ($momentsPage !== null) {
         begonia_route_render_moments_page($momentsPage);
     }
+}
+
+/**
+ * 规范化用于路由匹配的路径（解码并去掉末尾斜杠）
+ */
+function begonia_route_normalize_match_path($path)
+{
+    $path = rawurldecode('/' . ltrim((string)$path, '/'));
+    if ($path !== '/') {
+        $path = rtrim($path, '/');
+    }
+    return $path === '' ? '/' : $path;
+}
+
+/**
+ * 匹配 Robots.txt / Sitemap / Sitemap.txt / 拆分 Sitemap 路径
+ *
+ * @param string $path
+ * @return array{kind: string, page?: int}|null
+ */
+function begonia_route_match_seo($path)
+{
+    if (!function_exists('begonia_sitemap_link_pattern') || !function_exists('begonia_robots_link_pattern')) {
+        return null;
+    }
+    $normalized = begonia_route_normalize_match_path($path);
+
+    if ($normalized === begonia_route_normalize_match_path(begonia_robots_link_pattern())) {
+        return ['kind' => 'robots'];
+    }
+
+    if (function_exists('begonia_sitemap_txt_enabled') && begonia_sitemap_txt_enabled()) {
+        $txtPath = begonia_route_normalize_match_path(begonia_sitemap_txt_link_pattern());
+        if ($normalized === $txtPath) {
+            return ['kind' => 'sitemap_txt'];
+        }
+    }
+
+    if ($normalized === begonia_route_normalize_match_path(begonia_sitemap_link_pattern())) {
+        return ['kind' => 'sitemap'];
+    }
+
+    if (function_exists('begonia_sitemap_paginate_enabled') && begonia_sitemap_paginate_enabled()) {
+        $regex = begonia_sitemap_child_path_regex();
+        if (preg_match($regex, $normalized, $matches)) {
+            return ['kind' => 'sitemap_page', 'page' => max(1, (int)$matches[1])];
+        }
+    }
+    return null;
+}
+
+/**
+ * 处理 Robots.txt / Sitemap / Sitemap.txt 请求
+ *
+ * @param string $path
+ * @return bool 是否命中该路由（命中后会输出并结束请求）
+ */
+function begonia_route_dispatch_seo($path)
+{
+    $matched = begonia_route_match_seo($path);
+    if ($matched === null) {
+        return false;
+    }
+
+    $method = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+    if ($method !== 'GET' && $method !== 'HEAD') {
+        begonia_route_send_text('', 'text/plain', 405, ['Allow' => 'GET, HEAD']);
+    }
+
+    if ($matched['kind'] === 'robots') {
+        begonia_route_send_text(begonia_robots_content(), 'text/plain');
+    }
+
+    if ($matched['kind'] === 'sitemap_txt') {
+        $entries = begonia_sitemap_collect_entries();
+        begonia_route_send_text(begonia_sitemap_render_txt($entries), 'text/plain');
+    }
+
+    $entries = begonia_sitemap_collect_entries();
+
+    if ($matched['kind'] === 'sitemap') {
+        if (begonia_sitemap_paginate_enabled()) {
+            $totalPages = begonia_sitemap_page_count(count($entries));
+            begonia_route_send_text(begonia_sitemap_render_index($totalPages), 'application/xml');
+        }
+        begonia_route_send_text(begonia_sitemap_render_urlset($entries), 'application/xml');
+    }
+
+    if ($matched['kind'] === 'sitemap_page') {
+        $page = isset($matched['page']) ? (int)$matched['page'] : 0;
+        $pageSize = begonia_sitemap_page_size();
+        $totalPages = begonia_sitemap_page_count(count($entries), $pageSize);
+        if ($page < 1 || $page > $totalPages) {
+            begonia_error_respond(404, 'not_found', '页面未找到');
+            return true;
+        }
+        $slice = array_slice($entries, ($page - 1) * $pageSize, $pageSize);
+        begonia_route_send_text(begonia_sitemap_render_urlset($slice), 'application/xml');
+    }
+
+    return true;
+}
+
+/**
+ * 输出纯文本 / XML / 等非 JSON 响应并结束请求
+ */
+function begonia_route_send_text($content, $contentType = 'text/plain', $status = 200, array $headers = [])
+{
+    begonia_route_prepare_headers($status, $contentType, $headers);
+    if ($status !== 204) {
+        echo $content;
+    }
+    exit;
 }
 
 /**

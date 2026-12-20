@@ -8,6 +8,8 @@ $page = $vars['page'];
 $f = begonia_config('footer', []);
 $site = begonia_config('site', []);
 $year = (int)begonia_timestamp_datetime(time())->format('Y');
+// 建站时间（留空或无效时回退到网站搭建时间），供运行时长与版权起始年份共用
+$siteStart = begonia_footer_start_timestamp($f['since'] ?? '');
 
 $coverURLs = [];
 if (!empty($page['show_footer_cover'])) {
@@ -69,17 +71,13 @@ if ($filings):
     </p>
 <?php endif; ?>
 
-<?php if (!empty($f['since'])):
-    $start = strtotime((string)$f['since']);
-    if ($start === false) {
-        $start = time();
-    }
-    $elapsed = time() - $start;
+<?php if ($siteStart > 0):
+    $elapsed = time() - $siteStart;
     if ($elapsed < 0) {
         $elapsed = 0;
     }
 ?>
-    <p class="footer-line" data-uptime-start="<?php echo (int)$start; ?>">
+    <p class="footer-line" data-uptime-start="<?php echo (int)$siteStart; ?>">
       本站已流畅运行
       <span class="footer-num" data-uptime-part="days"><?php echo intdiv($elapsed, 86400); ?></span> 天
       <span class="footer-num" data-uptime-part="hours"><?php echo intdiv($elapsed % 86400, 3600); ?></span> 小时
@@ -88,9 +86,13 @@ if ($filings):
     </p>
 <?php endif; ?>
 
-<?php if (!empty($f['links'])): ?>
+<?php
+// 底部链接行：固定 RSS / Sitemap 在前，其后追加主题设置「页脚 → 更多链接」中的自定义链接
+$footerLinks = begonia_theme_footer_links($f['links'] ?? []);
+if ($footerLinks):
+?>
     <p class="footer-line">
-<?php foreach ($f['links'] as $i => $item): ?>
+<?php foreach ($footerLinks as $i => $item): ?>
 <?php if ($i): ?><span class="footer-sep">|</span><?php endif; ?>
 <?php begonia_component('footer-link.php', ['text' => $item['name'], 'url' => $item['url'] ?? '']); ?>
 <?php endforeach; ?>
@@ -107,11 +109,8 @@ if (trim($footerLinksHtml) !== '') {
 
 <?php
 $copyrightStartYear = 0;
-if (!empty($f['since'])) {
-    $sinceTimestamp = strtotime((string)$f['since']);
-    if ($sinceTimestamp !== false) {
-        $copyrightStartYear = (int)begonia_timestamp_datetime($sinceTimestamp)->format('Y');
-    }
+if ($siteStart > 0) {
+    $copyrightStartYear = (int)begonia_timestamp_datetime($siteStart)->format('Y');
 }
 if ($copyrightStartYear <= 0 && !empty($f['copyright_since'])) {
     $copyrightStartYear = (int)$f['copyright_since'];

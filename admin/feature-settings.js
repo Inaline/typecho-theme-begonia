@@ -14,7 +14,7 @@
     pickers.forEach(function (picker) {
         var radios = Array.prototype.slice.call(picker.querySelectorAll('input[type="radio"]'));
         var customRow = picker.querySelector('[data-begonia-pattern-custom-row]');
-        var customInput = customRow ? customRow.querySelector('input') : null;
+        var customInput = customRow ? customRow.querySelector('input, textarea') : null;
         var previewEl = picker.querySelector('[data-begonia-moment-preview]');
         var previewCode = previewEl ? previewEl.querySelector('code') : null;
 
@@ -66,9 +66,6 @@
             var custom = !checked || checked.value === 'custom';
             if (customRow) {
                 customRow.hidden = !custom;
-            }
-            if (customInput) {
-                customInput.disabled = !custom;
             }
             updatePreview();
         }

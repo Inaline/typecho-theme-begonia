@@ -49,16 +49,18 @@ $sampleMomentDatetime = '2026-12-20-14-30';
     $id = 'begonia-' . $key;
     $type = $field['type'];
     $rawValue = array_key_exists($key, $values) ? $values[$key] : '';
-    $isPatternPicker = ($type === 'moment_link');
+    $isPatternPicker = in_array($type, ['moment_link', 'link_picker', 'robots'], true);
     $isRoleLabels = ($type === 'role_labels');
     $isToggle = ($type === 'toggle');
     $isChoice = ($type === 'choice');
+    $isNumber = ($type === 'number' || $type === 'priority');
     $value = ($isRoleLabels || is_array($rawValue)) ? '' : (string)$rawValue;
     $roleLabels = $isRoleLabels && is_array($rawValue) ? $rawValue : [];
     $toggleChecked = $rawValue === '1' || $rawValue === 1 || $rawValue === true;
     $presets = isset($field['presets']) && is_array($field['presets']) ? $field['presets'] : [];
     $modeName = isset($field['mode_name']) ? (string)$field['mode_name'] : ($key . '_mode');
     $customName = isset($field['custom_name']) ? (string)$field['custom_name'] : ($key . '_custom');
+    $customValue = isset($values[$customName]) && is_scalar($values[$customName]) ? (string)$values[$customName] : $value;
     $isPreset = isset($presets[$value]);
     $previewPath = strtr($value, [
         '{cid}'      => $sampleMomentCid,
@@ -74,7 +76,9 @@ $sampleMomentDatetime = '2026-12-20-14-30';
                                         <label class="begonia-pattern-option<?php echo $value === (string)$pattern ? ' is-checked' : ''; ?>">
                                             <input type="radio" name="<?php echo begonia_attr($modeName); ?>" value="<?php echo begonia_attr($pattern); ?>"<?php echo $value === (string)$pattern ? ' checked' : ''; ?> />
                                             <span class="begonia-pattern-label"><?php echo begonia_e($presetLabel); ?></span>
+<?php if ($type !== 'robots'): ?>
                                             <code class="begonia-pattern-code"><?php echo begonia_e($pattern); ?></code>
+<?php endif; ?>
                                         </label>
 <?php endforeach; ?>
                                         <label class="begonia-pattern-option<?php echo $isPreset ? '' : ' is-checked'; ?>">
@@ -82,12 +86,18 @@ $sampleMomentDatetime = '2026-12-20-14-30';
                                             <span class="begonia-pattern-label">自定义</span>
                                         </label>
                                         <div class="begonia-pattern-custom-row" data-begonia-pattern-custom-row>
-                                            <input id="<?php echo begonia_attr($id); ?>" name="<?php echo begonia_attr($customName); ?>" type="text" class="w-100 mono" value="<?php echo begonia_attr($value); ?>" placeholder="<?php echo begonia_attr($field['placeholder'] ?? ''); ?>" autocomplete="off" />
+<?php if ($type === 'robots'): ?>
+                                            <textarea id="<?php echo begonia_attr($id); ?>" name="<?php echo begonia_attr($customName); ?>" class="w-100 mono" rows="<?php echo (int)($field['rows'] ?? 10); ?>" placeholder="在此填写内容"><?php echo begonia_e($customValue); ?></textarea>
+<?php else: ?>
+                                            <input id="<?php echo begonia_attr($id); ?>" name="<?php echo begonia_attr($customName); ?>" type="text" class="w-100 mono" value="<?php echo begonia_attr($customValue); ?>" placeholder="<?php echo begonia_attr($field['placeholder'] ?? ''); ?>" autocomplete="off" />
+<?php endif; ?>
                                         </div>
 <?php if ($type === 'moment_link'): ?>
                                         <p class="begonia-pattern-preview" data-begonia-moment-preview data-sample-cid="<?php echo begonia_attr($sampleMomentCid); ?>" data-sample-datetime="<?php echo begonia_attr($sampleMomentDatetime); ?>">示例：<code><?php echo begonia_e($previewPath); ?></code></p>
 <?php endif; ?>
                                     </div>
+<?php elseif ($isNumber): ?>
+                                    <input id="<?php echo begonia_attr($id); ?>" name="<?php echo begonia_attr($key); ?>" type="number" class="text" value="<?php echo begonia_attr($value); ?>"<?php if (isset($field['min'])): ?> min="<?php echo begonia_attr((string)$field['min']); ?>"<?php endif; ?><?php if (isset($field['max'])): ?> max="<?php echo begonia_attr((string)$field['max']); ?>"<?php endif; ?> step="<?php echo begonia_attr((string)($field['step'] ?? 1)); ?>" />
 <?php elseif ($isToggle): ?>
                                     <span>
                                         <input id="<?php echo begonia_attr($id . '-1'); ?>" name="<?php echo begonia_attr($key); ?>" type="radio" value="1"<?php echo $toggleChecked ? ' checked' : ''; ?> />

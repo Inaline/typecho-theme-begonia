@@ -101,7 +101,7 @@ $carouselPosts = begonia_theme_carousel_posts();
                                         <label for="<?php echo begonia_attr($id . '-0'); ?>">关闭</label>
                                     </span>
 <?php else: ?>
-                                    <label class="typecho-label"<?php echo ($type === 'menu' || $type === 'carousel' || $type === 'socials') ? '' : ' for="' . begonia_attr($id) . '"'; ?>><?php echo begonia_e($field['label']); ?></label>
+                                    <label class="typecho-label"<?php echo ($type === 'menu' || $type === 'carousel' || $type === 'socials' || $type === 'links') ? '' : ' for="' . begonia_attr($id) . '"'; ?>><?php echo begonia_e($field['label']); ?></label>
 <?php if ($type === 'lines'): ?>
 <?php $lines = is_array($value) ? implode("\n", $value) : (string)$value; ?>
                                     <textarea id="<?php echo begonia_attr($id); ?>" name="<?php echo begonia_attr($key); ?>" class="w-100" rows="<?php echo (int)($field['rows'] ?? 4); ?>"><?php echo begonia_e($lines); ?></textarea>
@@ -115,6 +115,8 @@ $carouselPosts = begonia_theme_carousel_posts();
                                         <option value="<?php echo begonia_attr((string)$optionValue); ?>"<?php echo (string)$value === (string)$optionValue ? ' selected' : ''; ?>><?php echo begonia_e($optionLabel); ?></option>
 <?php endforeach; ?>
                                     </select>
+<?php elseif ($type === 'datetime_local'): ?>
+                                    <input id="<?php echo begonia_attr($id); ?>" name="<?php echo begonia_attr($key); ?>" type="datetime-local" class="text" step="60" value="<?php echo begonia_attr(begonia_datetime_local_input_value(is_array($value) ? '' : (string)$value)); ?>" />
 <?php elseif ($type === 'menu'): ?>
 <?php
     $jsonFlags = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE;
@@ -159,6 +161,19 @@ $carouselPosts = begonia_theme_carousel_posts();
                                     </div>
                                     <input type="hidden" id="<?php echo begonia_attr($id); ?>" name="<?php echo begonia_attr($key); ?>" value="<?php echo begonia_attr($socialsJson); ?>" data-begonia-socials-input />
                                     <script type="application/json" data-begonia-socials-platforms><?php echo $socialPlatformsJson; ?></script>
+<?php elseif ($type === 'links'): ?>
+<?php
+    $jsonFlags = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE;
+    $footerLinksJson = json_encode(begonia_theme_footer_links_normalize(is_array($value) ? $value : []), $jsonFlags);
+    $fixedFooterLinksJson = json_encode(begonia_theme_footer_fixed_links(), $jsonFlags);
+?>
+                                    <div class="begonia-menu-editor" data-begonia-links-editor>
+                                        <div class="begonia-menu-list" data-begonia-links-list></div>
+                                        <p class="begonia-menu-empty" data-begonia-links-empty>暂无其他链接，点击下方按钮添加。</p>
+                                        <button type="button" class="btn" data-begonia-links-add>添加链接</button>
+                                    </div>
+                                    <input type="hidden" id="<?php echo begonia_attr($id); ?>" name="<?php echo begonia_attr($key); ?>" value="<?php echo begonia_attr($footerLinksJson); ?>" data-begonia-links-input />
+                                    <script type="application/json" data-begonia-links-fixed><?php echo $fixedFooterLinksJson; ?></script>
 <?php else: ?>
                                     <input id="<?php echo begonia_attr($id); ?>" name="<?php echo begonia_attr($key); ?>" type="text" class="w-100" value="<?php echo begonia_attr(is_array($value) ? '' : (string)$value); ?>"<?php echo $key === 'hero_initial_cover' ? ' placeholder="留空随机"' : ''; ?> />
 <?php endif; ?>

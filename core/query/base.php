@@ -11,9 +11,9 @@ function begonia_db()
 }
 
 /**
- * 按东八区等站点时区格式化 Unix 时间戳
+ * 站点时区（按 Typecho「设置 → 基本设置」的时区偏移，默认东八区）
  */
-function begonia_timestamp_datetime($timestamp)
+function begonia_site_timezone()
 {
     $offset = (int)begonia_option('timezone', 28800);
     $sign = $offset < 0 ? '-' : '+';
@@ -24,7 +24,66 @@ function begonia_timestamp_datetime($timestamp)
     } catch (\Throwable $e) {
         $tz = new DateTimeZone('Asia/Shanghai');
     }
-    return (new DateTimeImmutable('@' . (int)$timestamp))->setTimezone($tz);
+    return $tz;
+}
+
+/**
+ * 按站点时区格式化 Unix 时间戳
+ */
+function begonia_timestamp_datetime($timestamp)
+{
+    return (new DateTimeImmutable('@' . (int)$timestamp))->setTimezone(begonia_site_timezone());
+}
+
+/**
+ * 网站搭建时间（未设置建站时间时的回退）
+ *
+ * Typecho 不保存安装时间，优先取最早用户（安装时创建的管理员）的注册时间，
+ * 其次取最早发布的文章 / 页面时间，都没有时使用当前时间。
+ *
+ * @return int
+ */
+function begonia_query_site_build_timestamp()
+{
+    static $timestamp = null;
+    if ($timestamp !== null) {
+        return $timestamp;
+    }
+    $timestamp = 0;
+
+    try {
+        $db = begonia_db();
+        $row = $db->fetchRow(
+            $db->select(['MIN(created)' => 'min_created'])->from('table.users')
+        );
+        if ($row && !empty($row['min_created'])) {
+            $timestamp = (int)$row['min_created'];
+        }
+    } catch (\Throwable $e) {
+        $timestamp = 0;
+    }
+
+    if ($timestamp <= 0) {
+        try {
+            $db = begonia_db();
+            $row = $db->fetchRow(
+                $db->select(['MIN(created)' => 'min_created'])
+                    ->from('table.contents')
+                    ->where('type IN ?', ['post', 'page'])
+                    ->where('status = ?', 'publish')
+            );
+            if ($row && !empty($row['min_created'])) {
+                $timestamp = (int)$row['min_created'];
+            }
+        } catch (\Throwable $e) {
+            $timestamp = 0;
+        }
+    }
+
+    if ($timestamp <= 0) {
+        $timestamp = time();
+    }
+    return $timestamp;
 }
 
 /**

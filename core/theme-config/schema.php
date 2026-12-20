@@ -291,11 +291,23 @@ function begonia_theme_config_schema()
                     'label'       => '显示站点统计',
                     'description' => '在页脚显示访问量等统计信息。',
                 ],
+                'footer_since' => [
+                    'type'        => 'datetime_local',
+                    'config'      => 'footer.since',
+                    'label'       => '建站时间',
+                    'description' => '页脚「本站已流畅运行」从什么时候开始计算，也用作版权信息的起始年份。留空时使用网站搭建的时间。',
+                ],
                 'footer_copyright' => [
                     'type'        => 'text',
                     'config'      => 'footer.copyright',
                     'label'       => '版权信息',
                     'description' => '显示在页脚最下方。可用 {year} 显示年份，用 {site} 显示站点名称链接；留空则显示默认版权信息。',
+                ],
+                'footer_links' => [
+                    'type'        => 'links',
+                    'config'      => 'footer.links',
+                    'label'       => '更多链接',
+                    'description' => '显示在「RSS | Sitemap」后面的链接，可添加多个、调整顺序或删除；RSS 和 Sitemap 的链接可在「功能设置」的「永久链接」中修改。',
                 ],
             ],
         ],

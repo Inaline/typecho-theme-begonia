@@ -67,6 +67,9 @@ a.begonia-about-value{color:#467B96}
 .begonia-menu-empty{margin:0 0 10px;color:#999;font-size:.92em}
 .begonia-menu-empty[hidden]{display:none}
 .begonia-menu-editor > .btn{margin-top:10px}
+.begonia-footer-link-item--fixed{background:#FAFAF8}
+.begonia-footer-link-item--fixed input[readonly]{background:#F7F7F5;color:#777}
+.begonia-footer-link-fixed-tag{flex:0 0 auto;padding:2px 7px;border-radius:2px;background:#F3F8FA;color:#467B96;font-size:.82em;line-height:1.5}
 
 /* 功能设置：链接样式预设 / 自定义输入 */
 .begonia-pattern-picker{display:flex;flex-direction:column;gap:6px;margin-top:.4em;max-width:640px}
@@ -79,6 +82,7 @@ a.begonia-about-value{color:#467B96}
 .begonia-pattern-custom-row{margin-top:2px}
 .begonia-pattern-custom-row[hidden]{display:none}
 .begonia-pattern-custom-row input{width:100%;box-sizing:border-box}
+.begonia-pattern-custom-row textarea{width:100%;box-sizing:border-box;font-family:monospace;line-height:1.5;resize:vertical}
 .begonia-pattern-preview{margin:2px 0 0;color:#888;font-size:.88em;word-break:break-all}
 .begonia-pattern-preview code{color:#467B96;font-family:monospace}
 

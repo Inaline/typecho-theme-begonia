@@ -321,6 +321,61 @@ function begonia_timezone()
 }
 
 /**
+ * 解析日期时间输入（datetime-local / ISO 时间等）
+ *
+ * 未带时区的时间按站点时区理解，返回站点时区的 DateTimeImmutable；无效或为空返回 null。
+ */
+function begonia_datetime_local_parse($value)
+{
+    $value = trim((string)$value);
+    if ($value === '') {
+        return null;
+    }
+    $tz = function_exists('begonia_site_timezone') ? begonia_site_timezone() : begonia_timezone();
+    foreach (['Y-m-d\TH:i', 'Y-m-d\TH:i:s', 'Y-m-d H:i', 'Y-m-d H:i:s', 'Y-m-d'] as $format) {
+        $dt = DateTimeImmutable::createFromFormat('!' . $format, $value, $tz);
+        if ($dt && $dt->format($format) === $value) {
+            return $dt;
+        }
+    }
+    if (preg_match('/^(\d{4})-(\d{1,2})-(\d{1,2})/', $value, $matches)
+        && !checkdate((int)$matches[2], (int)$matches[3], (int)$matches[1])) {
+        return null;
+    }
+    try {
+        return (new DateTimeImmutable($value, $tz))->setTimezone($tz);
+    } catch (\Throwable $e) {
+        return null;
+    }
+}
+
+/**
+ * 规范化日期时间设置值为带站点时区偏移的 ISO 时间；无效返回空字符串
+ */
+function begonia_datetime_local_normalize($value)
+{
+    $dt = begonia_datetime_local_parse($value);
+    if (!$dt) {
+        return '';
+    }
+    $tz = function_exists('begonia_site_timezone') ? begonia_site_timezone() : begonia_timezone();
+    return $dt->setTimezone($tz)->format('Y-m-d\TH:i:sP');
+}
+
+/**
+ * 把保存的日期时间转换为 datetime-local 输入框可回显的值
+ */
+function begonia_datetime_local_input_value($value)
+{
+    $dt = begonia_datetime_local_parse($value);
+    if (!$dt) {
+        return '';
+    }
+    $tz = function_exists('begonia_site_timezone') ? begonia_site_timezone() : begonia_timezone();
+    return $dt->setTimezone($tz)->format('Y-m-d\TH:i');
+}
+
+/**
  * 发布热力图数据（对应 Hugo partials/post-heatmap.html 的统计口径）
  * 返回：total / active / longest / days / months / summary
  */

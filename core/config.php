@@ -141,6 +141,35 @@ $config = [
         'link_pattern' => '/moments/{cid}.html',
     ],
 
+    // 主题链接（后台「功能设置 → 永久链接」覆写）
+    'permalink' => [
+        'rss_url'         => '/feed/',
+        'sitemap_url'     => '/sitemap.xml',
+        'sitemap_txt_url' => '/sitemap.txt',
+        'robots_url'      => '/robots.txt',
+    ],
+
+    // Sitemap（后台「功能设置 → Sitemap」覆写）
+    'sitemap' => [
+        'paginate'   => false,
+        'page_size'  => 1000,
+        'txt_enable' => true,
+        'weights'    => [
+            'home'       => 1.0,
+            'posts'      => 0.8,
+            'pages'      => 0.6,
+            'categories' => 0.5,
+            'tags'       => 0.4,
+            'moments'    => 0.5,
+        ],
+    ],
+
+    // Robots.txt（后台「功能设置 → Robots.txt」覆写）：预设 default / block，或 custom 自写内容
+    'robots' => [
+        'mode'   => 'default',
+        'custom' => '',
+    ],
+
     'carousel' => [
         'enable'   => true,
         'autoplay' => true,
@@ -155,11 +184,10 @@ $config = [
         ],
         'powered_by'      => true,
         'stats'           => true,
-        'since'           => '2026-02-10T05:20:00+08:00',
-        'links'           => [
-            ['name' => 'RSS', 'url' => '/index.xml'],
-            ['name' => 'Sitemap', 'url' => '/sitemap.xml'],
-        ],
+        // 建站时间；留空时使用网站搭建时间（最早用户 / 最早发布内容）
+        'since'           => '',
+        // 页脚「RSS | Sitemap」之后的自定义链接（固定链接由 permalink.rss_url / sitemap_url 生成）
+        'links'           => [],
         'copyright_since' => 2026,
         'copyright'       => 'Copyright {year} {site}. All Rights Reserved.',
     ],

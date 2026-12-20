@@ -34,13 +34,36 @@ function begonia_theme_config_cast($raw, array $field)
         case 'number':
             $value = (int)$raw;
             $min = isset($field['min']) ? (int)$field['min'] : 0;
-            return $value < $min ? $min : $value;
+            if ($value < $min) {
+                $value = $min;
+            }
+            if (isset($field['max'])) {
+                $max = (int)$field['max'];
+                if ($max >= $min && $value > $max) {
+                    $value = $max;
+                }
+            }
+            return $value;
+        case 'priority':
+            $raw = is_scalar($raw) ? str_replace(',', '.', trim((string)$raw)) : '';
+            $value = (float)$raw;
+            if (!is_finite($value) || $value < 0) {
+                $value = 0.0;
+            }
+            if ($value > 1) {
+                $value = 1.0;
+            }
+            return round($value, 1);
         case 'menu':
             return begonia_theme_menu_normalize($raw);
         case 'carousel':
             return begonia_theme_carousel_normalize($raw);
         case 'socials':
             return begonia_theme_socials_normalize($raw);
+        case 'links':
+            return begonia_theme_footer_links_normalize($raw);
+        case 'datetime_local':
+            return begonia_datetime_local_normalize($raw);
         case 'role_labels':
             if (!is_array($raw)) {
                 return [];

@@ -772,6 +772,251 @@
         }
     })();
 
+    /* ---------- 页脚更多链接可视化编辑器 ---------- */
+
+    (function () {
+        var linksEditor = root.querySelector('[data-begonia-links-editor]');
+        if (!linksEditor) {
+            return;
+        }
+
+        var linksInput = root.querySelector('[data-begonia-links-input]');
+        var linksList = linksEditor.querySelector('[data-begonia-links-list]');
+        var linksEmpty = linksEditor.querySelector('[data-begonia-links-empty]');
+        var linksAdd = linksEditor.querySelector('[data-begonia-links-add]');
+
+        var fixedLinks = [];
+        var fixedEl = root.querySelector('[data-begonia-links-fixed]');
+        if (fixedEl) {
+            try {
+                fixedLinks = JSON.parse(fixedEl.textContent || '[]') || [];
+            } catch (e) {
+                fixedLinks = [];
+            }
+        }
+        if (!Array.isArray(fixedLinks)) {
+            fixedLinks = [];
+        }
+
+        var initialLinks = [];
+        if (linksInput) {
+            try {
+                initialLinks = JSON.parse(linksInput.value || '[]') || [];
+            } catch (e) {
+                initialLinks = [];
+            }
+        }
+        if (!Array.isArray(initialLinks)) {
+            initialLinks = [];
+        }
+
+        function linksEl(tag, className) {
+            var node = document.createElement(tag);
+            if (className) {
+                node.className = className;
+            }
+            return node;
+        }
+
+        function linksField(itemEl, field) {
+            return itemEl.querySelector('[data-footer-link-field="' + field + '"]');
+        }
+
+        function linksFieldValue(itemEl, field) {
+            var input = linksField(itemEl, field);
+            return input ? String(input.value || '').trim() : '';
+        }
+
+        function createLinksFixedItem(item) {
+            item = item && typeof item === 'object' ? item : {};
+            var name = String(item.name || '链接');
+            var url = String(item.url || '');
+
+            var itemEl = linksEl('div', 'begonia-menu-item begonia-footer-link-item begonia-footer-link-item--fixed');
+            itemEl.setAttribute('data-footer-link-fixed', '');
+
+            var head = linksEl('div', 'begonia-menu-item-head');
+            var titleEl = linksEl('span', 'begonia-menu-item-title');
+            titleEl.textContent = name;
+            head.appendChild(titleEl);
+            var tagEl = linksEl('span', 'begonia-footer-link-fixed-tag');
+            tagEl.textContent = '固定';
+            head.appendChild(tagEl);
+            itemEl.appendChild(head);
+
+            var fields = linksEl('div', 'begonia-menu-fields');
+            [
+                ['名称', name, ''],
+                ['链接', url, 'begonia-menu-field--full']
+            ].forEach(function (def) {
+                var field = linksEl('div', 'begonia-menu-field' + (def[2] ? ' ' + def[2] : ''));
+                var label = linksEl('label');
+                label.textContent = def[0];
+                var input = linksEl('input');
+                input.type = 'text';
+                input.value = def[1];
+                input.readOnly = true;
+                input.tabIndex = -1;
+                input.setAttribute('aria-label', def[0]);
+                field.appendChild(label);
+                field.appendChild(input);
+                fields.appendChild(field);
+            });
+            itemEl.appendChild(fields);
+            return itemEl;
+        }
+
+        function updateLinksTitle(itemEl) {
+            var nameInput = linksField(itemEl, 'name');
+            var titleEl = itemEl.querySelector('[data-footer-link-title]');
+            if (titleEl) {
+                var value = nameInput ? String(nameInput.value || '').trim() : '';
+                titleEl.textContent = value !== '' ? value : '链接';
+            }
+        }
+
+        function createLinksItem(item) {
+            item = item && typeof item === 'object' ? item : {};
+
+            var itemEl = linksEl('div', 'begonia-menu-item begonia-footer-link-item');
+            itemEl.setAttribute('data-footer-link-item', '');
+
+            var head = linksEl('div', 'begonia-menu-item-head');
+            var titleEl = linksEl('span', 'begonia-menu-item-title');
+            titleEl.setAttribute('data-footer-link-title', '');
+            head.appendChild(titleEl);
+            var actions = linksEl('div', 'begonia-menu-item-actions');
+            [
+                ['up', '上移', ''],
+                ['down', '下移', ''],
+                ['delete', '删除', 'begonia-menu-btn--danger']
+            ].forEach(function (spec) {
+                var button = linksEl('button', 'begonia-menu-btn' + (spec[2] ? ' ' + spec[2] : ''));
+                button.type = 'button';
+                button.setAttribute('data-footer-link-action', spec[0]);
+                button.textContent = spec[1];
+                actions.appendChild(button);
+            });
+            head.appendChild(actions);
+            itemEl.appendChild(head);
+
+            var fields = linksEl('div', 'begonia-menu-fields');
+            [
+                ['name', '名称', '例如 友链', ''],
+                ['url', '链接', '填写链接', 'begonia-menu-field--full']
+            ].forEach(function (def) {
+                var field = linksEl('div', 'begonia-menu-field' + (def[3] ? ' ' + def[3] : ''));
+                var label = linksEl('label');
+                label.textContent = def[1];
+                var input = linksEl('input');
+                input.type = 'text';
+                input.setAttribute('data-footer-link-field', def[0]);
+                input.setAttribute('aria-label', def[1]);
+                input.placeholder = def[2];
+                input.value = String(item[def[0]] || '');
+                field.appendChild(label);
+                field.appendChild(input);
+                fields.appendChild(field);
+            });
+            itemEl.appendChild(fields);
+
+            updateLinksTitle(itemEl);
+            return itemEl;
+        }
+
+        function serializeLinks() {
+            var items = [];
+            Array.prototype.forEach.call(linksList.children, function (itemEl) {
+                if (itemEl.hasAttribute && itemEl.hasAttribute('data-footer-link-item')) {
+                    items.push({
+                        name: linksFieldValue(itemEl, 'name'),
+                        url: linksFieldValue(itemEl, 'url')
+                    });
+                }
+            });
+            return items;
+        }
+
+        function syncLinks() {
+            var data = serializeLinks();
+            if (linksInput) {
+                linksInput.value = JSON.stringify(data);
+            }
+            if (linksEmpty) {
+                linksEmpty.hidden = data.length > 0;
+            }
+        }
+
+        fixedLinks.forEach(function (item) {
+            linksList.appendChild(createLinksFixedItem(item));
+        });
+        initialLinks.forEach(function (item) {
+            linksList.appendChild(createLinksItem(item));
+        });
+        syncLinks();
+
+        if (linksAdd) {
+            linksAdd.addEventListener('click', function () {
+                var itemEl = createLinksItem({name: '', url: ''});
+                linksList.appendChild(itemEl);
+                syncLinks();
+                var nameInput = linksField(itemEl, 'name');
+                if (nameInput) {
+                    nameInput.focus();
+                }
+            });
+        }
+
+        linksEditor.addEventListener('click', function (event) {
+            var button = event.target.closest ? event.target.closest('[data-footer-link-action]') : null;
+            if (!button) {
+                return;
+            }
+            var itemEl = button.closest('[data-footer-link-item]');
+            if (!itemEl) {
+                return;
+            }
+            var action = button.getAttribute('data-footer-link-action');
+            if (action === 'delete') {
+                itemEl.parentNode.removeChild(itemEl);
+            } else if (action === 'up') {
+                var previous = itemEl.previousElementSibling;
+                if (previous && previous.hasAttribute('data-footer-link-item')) {
+                    itemEl.parentNode.insertBefore(itemEl, previous);
+                }
+            } else if (action === 'down') {
+                var next = itemEl.nextElementSibling;
+                if (next && next.hasAttribute('data-footer-link-item')) {
+                    itemEl.parentNode.insertBefore(next, itemEl);
+                }
+            }
+            syncLinks();
+        });
+
+        function handleLinksChange(event) {
+            var target = event.target;
+            if (!target || !target.getAttribute) {
+                return;
+            }
+            var itemEl = target.closest ? target.closest('[data-footer-link-item]') : null;
+            if (!itemEl) {
+                return;
+            }
+            if (target.getAttribute('data-footer-link-field') === 'name') {
+                updateLinksTitle(itemEl);
+            }
+            syncLinks();
+        }
+
+        linksEditor.addEventListener('input', handleLinksChange);
+        linksEditor.addEventListener('change', handleLinksChange);
+
+        var linksForm = root.querySelector('.begonia-settings-form');
+        if (linksForm) {
+            linksForm.addEventListener('submit', syncLinks);
+        }
+    })();
+
     /* ---------- 标签页可视化编辑器 ---------- */
 
     var editor = root.querySelector('[data-begonia-menu-editor]');

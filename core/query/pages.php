@@ -118,6 +118,37 @@ function begonia_query_page_router_params(array $row)
 }
 
 /**
+ * 全部已发布的独立页面（按创建时间升序，已规范化）
+ *
+ * @return array<int, array<string, mixed>>
+ */
+function begonia_query_collect_pages()
+{
+    static $cache = null;
+    if ($cache !== null) {
+        return $cache;
+    }
+    $cache = [];
+    try {
+        $db = begonia_db();
+        $options = begonia_options();
+        $now = $options ? (int)$options->time : time();
+        $rows = $db->fetchAll($db->select('table.contents.*')->from('table.contents')
+            ->where('table.contents.type = ?', 'page')
+            ->where('table.contents.status = ?', 'publish')
+            ->where('table.contents.created < ?', $now)
+            ->order('table.contents.created', \Typecho\Db::SORT_ASC)
+            ->order('table.contents.cid', \Typecho\Db::SORT_ASC));
+        foreach ($rows as $row) {
+            $cache[] = begonia_query_normalize_row($row);
+        }
+    } catch (\Throwable $e) {
+        $cache = [];
+    }
+    return $cache;
+}
+
+/**
  * 动态列表页（模板 page-moments.php）对应的独立页面行
  *
  * @return array|null
