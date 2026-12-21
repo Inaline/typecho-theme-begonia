@@ -42,10 +42,12 @@ function begonia_admin_boot()
  * 动态 slug：moment-YYYY-MM-DD-HH-MM
  *
  * 动态正文、配图与布局统一保存为文章自定义字段 moment 的结构化 JSON：
- *   {"content":"...","images":[...],"columns":2|3,"markdown":true|false}
+ *   {"content":"...","images":[...],"columns":2|3,"markdown":true}
  * 编辑页脚本通过隐藏字段 begonia_moment_json 提交配图与布局；正文取自表单 text
- * （Typecho 在开启 Markdown 时会加上 <!--markdown--> 前缀，这里拆出并记录 markdown 标记）。
- * 字段存在时重建结构化 JSON 并清空 contents.text；不存在时保留原数据不动。
+ * （Typecho 在开启 Markdown 时会加上 <!--markdown--> 前缀，这里拆出）。
+ * 字段存在时重建结构化 JSON；contents.text 仅保留 <!--markdown--> 标记（不存放正文），
+ * 让 Typecho 编辑页直接进入 Markdown 模式，不弹出「不是由 Markdown 语法创建」的提示。
+ * 不存在时保留原数据不动。
  *
  * @param array $contents
  * @param object|null $edit \Widget\Contents\Post\Edit
@@ -79,26 +81,20 @@ function begonia_admin_post_write($contents, $edit = null)
         }
 
         $rawText = isset($contents['text']) ? (string)$contents['text'] : '';
-        $isMarkdown = strpos($rawText, '<!--markdown-->') === 0;
-        if ($isMarkdown) {
+        if (strpos($rawText, '<!--markdown-->') === 0) {
             $rawText = substr($rawText, 15);
         }
-        // 已有动态正文的 Markdown 标记：编辑页 text 为空时 Typecho 不再补 markdown 前缀，
-        // 从提交的旧字段 JSON 中保留该标记，避免再次保存后正文渲染方式变化
-        $previous = begonia_moment_normalize_data(
-            isset($_POST['fields']['moment']) ? $_POST['fields']['moment'] : ''
-        );
         $data = begonia_moment_normalize_data([
             'content'  => $rawText,
             'images'   => isset($config['images']) ? $config['images'] : [],
             'columns'  => isset($config['columns']) ? $config['columns'] : 3,
-            'markdown' => $isMarkdown || !empty($previous['markdown']),
+            'markdown' => true,
         ]);
         if (!isset($_POST['fields']) || !is_array($_POST['fields'])) {
             $_POST['fields'] = [];
         }
         $_POST['fields']['moment'] = begonia_moment_encode_data($data);
-        $contents['text'] = '';
+        $contents['text'] = '<!--markdown-->';
     }
 
     return $contents;

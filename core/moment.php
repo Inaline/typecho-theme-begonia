@@ -8,7 +8,7 @@
  *   {"content":"正文源文本","images":["https://..."],"columns":3,"markdown":true}
  * content 为正文源文本；markdown 表示正文是否按 Markdown 渲染（false 时按自动段落处理）；
  * columns 为每行图片数（2 或 3，默认 3）；images 最多 36 张，仅接受 http(s) 或站内路径。
- * contents.text 不再存放动态内容。
+ * contents.text 不存放动态正文，仅保留 <!--markdown--> 标记供 Typecho 编辑页识别 Markdown。
  */
 
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
