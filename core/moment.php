@@ -1,52 +1,61 @@
 <?php
 /**
- * 动态（moments）辅助：正文末尾 JSON 标记的解析与序列化
+ * 动态（moments）结构化数据：
+ *  - 文章动态条目：自定义字段 moment 的解析 / 规范化 / 序列化
+ *  - 动态列表页设置：自定义字段 moments 的解析与默认值回退
  *
- * 动态配图等配置以紧凑 JSON 追加在正文末尾：
- *   %%JSON%%{"images":["https://example.com/a.jpg"],"columns":3}
- * 其中 columns 为前端渲染时每行图片数（2 或 3）。
- *
- * 只有标记后的内容能解析为合法配置时才按动态配置处理；
- * 否则原样保留，前端 / 编辑器可将其当作普通文本对待。
+ * 动态正文、配图与布局统一存放在文章自定义字段 `moment`（type=str）的 JSON 文本中：
+ *   {"content":"正文源文本","images":["https://..."],"columns":3,"markdown":true}
+ * content 为正文源文本；markdown 表示正文是否按 Markdown 渲染（false 时按自动段落处理）；
+ * columns 为每行图片数（2 或 3，默认 3）；images 最多 36 张，仅接受 http(s) 或站内路径。
+ * contents.text 不再存放动态内容。
  */
 
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 
 /**
- * 动态正文 JSON 标记
+ * 动态默认结构化数据
+ *
+ * @return array{content: string, images: array<int, string>, columns: int, markdown: bool}
  */
-function begonia_moment_marker()
+function begonia_moment_default_data()
 {
-    return '%%JSON%%';
+    return [
+        'content'  => '',
+        'images'   => [],
+        'columns'  => 3,
+        'markdown' => false,
+    ];
 }
 
 /**
- * 规范化动态配置（数组或 JSON 字符串）
+ * 规范化动态结构化数据（数组或 JSON 字符串）
+ *
+ * 无法识别或为空时返回默认结构。
  *
  * @param mixed $raw
- * @return array{images: array<int, string>, columns: int}|null 无法识别时返回 null
+ * @return array{content: string, images: array<int, string>, columns: int, markdown: bool}
  */
-function begonia_moment_normalize_config($raw)
+function begonia_moment_normalize_data($raw)
 {
     if (is_string($raw)) {
         $raw = trim($raw);
         if ($raw === '') {
-            return null;
+            return begonia_moment_default_data();
         }
-        $raw = json_decode($raw, true);
+        $decoded = json_decode($raw, true);
         if (json_last_error() !== JSON_ERROR_NONE) {
-            return null;
+            return begonia_moment_default_data();
         }
+        $raw = $decoded;
     }
     if (!is_array($raw)) {
-        return null;
+        return begonia_moment_default_data();
     }
-    if (
-        !array_key_exists('images', $raw)
-        && !array_key_exists('columns', $raw)
-        && !array_key_exists('cols', $raw)
-    ) {
-        return null;
+
+    $content = '';
+    if (isset($raw['content']) && is_scalar($raw['content'])) {
+        $content = (string)$raw['content'];
     }
 
     $images = [];
@@ -59,7 +68,7 @@ function begonia_moment_normalize_config($raw)
         if ($image === '') {
             continue;
         }
-        // 只接受 http(s) 与站内路径，避免把 javascript: 等非法协议写入配图配置
+        // 只接受 http(s) 与站内路径，避免把 javascript: 等非法协议写入配图数据
         if (!preg_match('#^(https?://|/)#i', $image)) {
             continue;
         }
@@ -72,81 +81,172 @@ function begonia_moment_normalize_config($raw)
     $columns = 3;
     if (array_key_exists('columns', $raw)) {
         $columns = (int)$raw['columns'];
-    } elseif (array_key_exists('cols', $raw)) {
-        $columns = (int)$raw['cols'];
     }
     if ($columns !== 2 && $columns !== 3) {
         $columns = 3;
     }
 
+    $markdownRaw = $raw['markdown'] ?? false;
+    $markdown = $markdownRaw === true || $markdownRaw === 1 || $markdownRaw === '1';
+
     return [
-        'images'  => $images,
-        'columns' => $columns,
+        'content'  => $content,
+        'images'   => $images,
+        'columns'  => $columns,
+        'markdown' => $markdown,
     ];
 }
 
 /**
- * 把正文拆成「去除尾部动态标记的正文」与「动态配置」
+ * 序列化动态结构化数据
  *
- * 标记后无法解析为合法配置时不做任何改动，按普通文本处理。
- *
- * @param string $text
- * @return array{0: string, 1: array{images: array<int, string>, columns: int}|null}
- */
-function begonia_moment_split_text($text)
-{
-    $text = (string)$text;
-    $marker = begonia_moment_marker();
-    $pos = strrpos($text, $marker);
-    if ($pos === false) {
-        return [$text, null];
-    }
-    $jsonText = trim(substr($text, $pos + strlen($marker)));
-    if ($jsonText === '') {
-        return [$text, null];
-    }
-    $config = begonia_moment_normalize_config($jsonText);
-    if ($config === null) {
-        return [$text, null];
-    }
-    return [rtrim(substr($text, 0, $pos)), $config];
-}
-
-/**
- * 生成动态 JSON 标记（没有图片时返回空字符串）
- *
- * @param array{images?: array<int, string>, columns?: int} $config
+ * @param array{content?: string, images?: array<int, string>, columns?: int, markdown?: bool} $data
  * @return string
  */
-function begonia_moment_build_marker(array $config)
+function begonia_moment_encode_data(array $data)
 {
-    $normalized = begonia_moment_normalize_config($config);
-    if ($normalized === null || !$normalized['images']) {
-        return '';
-    }
-    return begonia_moment_marker() . json_encode(
+    $normalized = begonia_moment_normalize_data($data);
+    return json_encode(
         [
-            'images'  => $normalized['images'],
-            'columns' => $normalized['columns'],
+            'content'  => $normalized['content'],
+            'images'   => $normalized['images'],
+            'columns'  => $normalized['columns'],
+            'markdown' => $normalized['markdown'],
         ],
         JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
     );
 }
 
 /**
- * 用新的动态配置替换正文末尾的标记；没有图片时移除旧标记
+ * 动态页（独立页面模板 page-moments.php）设置：
+ * 页面自定义字段 `moments` 中保存 JSON：
+ *   {"cover":"背景大图","avatar":"用户头像","name":"用户名","bio":"个人签名"}
+ * 留空项回退主题默认值：背景大图 moments.cover、用户头像首页头像 hero.avatar、
+ * 用户名站点博主名称 site.author、个人签名 moments.bio。
+ */
+
+/**
+ * 清洗动态页设置中的图片地址，拒绝 javascript: / data: 等非图片协议
  *
- * @param string $text
- * @param array{images?: array<int, string>, columns?: int} $config
+ * @param string $value
  * @return string
  */
-function begonia_moment_apply_text($text, array $config)
+function begonia_moments_page_sanitize_url($value)
 {
-    list($clean) = begonia_moment_split_text($text);
-    $clean = rtrim($clean);
-    $marker = begonia_moment_build_marker($config);
-    if ($marker === '') {
-        return $clean;
+    $value = trim((string)$value);
+    if ($value === '') {
+        return '';
     }
-    return ($clean === '' ? '' : $clean . "\n\n") . $marker;
+    if (preg_match('#^[a-z][a-z0-9+.\-]*:#i', $value)
+        && !preg_match('#^https?://#i', $value)) {
+        return '';
+    }
+    return $value;
+}
+
+/**
+ * 把动态页图片地址解析为可直接输出的地址
+ *
+ * http(s) / 协议相对 / 站内路径保持原样，其余相对路径沿用现网图片地址前缀。
+ *
+ * @param string $value
+ * @return string
+ */
+function begonia_moments_page_image_url($value)
+{
+    $value = trim((string)$value);
+    if ($value === '') {
+        return '';
+    }
+    if (preg_match('#^(https?:)?//#i', $value)) {
+        return $value;
+    }
+    if (strpos($value, '/') === 0) {
+        return $value;
+    }
+    return 'https://inaline.net/' . ltrim($value, '/');
+}
+
+/**
+ * 动态页设置默认值（来自主题设置 / 配置文件）
+ *
+ * @return array{cover: string, avatar: string, name: string, bio: string}
+ */
+function begonia_moments_page_default_config()
+{
+    $cover = begonia_moments_page_sanitize_url((string)begonia_config('moments.cover', ''));
+    if ($cover === '') {
+        $pool = begonia_cover_pool();
+        $cover = isset($pool[0]) ? (string)$pool[0] : '';
+    }
+    $cover = begonia_moments_page_image_url($cover);
+
+    $avatar = begonia_moments_page_sanitize_url((string)begonia_config('hero.avatar', ''));
+    if ($avatar === '') {
+        $avatar = begonia_moments_page_sanitize_url((string)begonia_author_avatar());
+    }
+    $avatar = begonia_moments_page_image_url($avatar);
+
+    $name = trim((string)begonia_config('site.author', ''));
+
+    $bio = trim((string)begonia_config('moments.bio', ''));
+    if ($bio === '') {
+        $bio = '此情可待成追忆，只是当时已惘然';
+    }
+
+    return [
+        'cover'  => $cover,
+        'avatar' => $avatar,
+        'name'   => $name,
+        'bio'    => $bio,
+    ];
+}
+
+/**
+ * 规范化动态页设置（数组或 JSON 字符串）
+ *
+ * @param mixed $raw
+ * @return array{cover: string, avatar: string, name: string, bio: string}
+ */
+function begonia_moments_page_normalize_config($raw)
+{
+    if (is_string($raw)) {
+        $raw = trim($raw);
+        if ($raw === '') {
+            $raw = [];
+        } else {
+            $decoded = json_decode($raw, true);
+            $raw = (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) ? $decoded : [];
+        }
+    } elseif (!is_array($raw)) {
+        $raw = [];
+    }
+
+    $result = [];
+    foreach (['cover', 'avatar', 'name', 'bio'] as $key) {
+        $value = isset($raw[$key]) && is_scalar($raw[$key]) ? trim((string)$raw[$key]) : '';
+        if ($key === 'cover' || $key === 'avatar') {
+            $value = begonia_moments_page_sanitize_url($value);
+        }
+        $result[$key] = $value;
+    }
+    return $result;
+}
+
+/**
+ * 解析动态页设置并补齐默认值（空值回退主题默认）
+ *
+ * @param mixed $raw
+ * @return array{cover: string, avatar: string, name: string, bio: string}
+ */
+function begonia_moments_page_resolve_config($raw)
+{
+    $config = begonia_moments_page_normalize_config($raw);
+    $defaults = begonia_moments_page_default_config();
+    foreach ($defaults as $key => $default) {
+        if ($config[$key] === '') {
+            $config[$key] = $default;
+        }
+    }
+    return $config;
 }

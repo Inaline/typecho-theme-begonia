@@ -36,12 +36,16 @@ function begonia_admin_boot()
 }
 
 /**
- * 文章保存 / 发布过滤：动态类型自动生成标题与缩略名，并把配图配置写入正文末尾标记
+ * 文章保存 / 发布过滤：动态类型自动生成标题与缩略名，并把动态数据写入自定义字段
  *
  * 动态标题：YYYY-MM-DD HH:MM 的动态
  * 动态 slug：moment-YYYY-MM-DD-HH-MM
- * 配图配置来自编辑页隐藏字段 begonia_moment_json（{"images":[...],"columns":2|3}）；
- * 字段存在时按它重建正文末尾的 %%JSON%% 标记，不存在时保留原正文不动。
+ *
+ * 动态正文、配图与布局统一保存为文章自定义字段 moment 的结构化 JSON：
+ *   {"content":"...","images":[...],"columns":2|3,"markdown":true|false}
+ * 编辑页脚本通过隐藏字段 begonia_moment_json 提交配图与布局；正文取自表单 text
+ * （Typecho 在开启 Markdown 时会加上 <!--markdown--> 前缀，这里拆出并记录 markdown 标记）。
+ * 字段存在时重建结构化 JSON 并清空 contents.text；不存在时保留原数据不动。
  *
  * @param array $contents
  * @param object|null $edit \Widget\Contents\Post\Edit
@@ -65,15 +69,36 @@ function begonia_admin_post_write($contents, $edit = null)
     $contents['slug'] = 'moment-' . $dt->format('Y-m-d-H-i');
 
     if (array_key_exists('begonia_moment_json', $_POST)) {
-        $raw = $_POST['begonia_moment_json'];
-        $config = is_string($raw) ? begonia_moment_normalize_config($raw) : null;
-        if ($config === null) {
-            $config = ['images' => [], 'columns' => 3];
+        $config = ['images' => [], 'columns' => 3];
+        $rawConfig = $_POST['begonia_moment_json'];
+        if (is_string($rawConfig) && trim($rawConfig) !== '') {
+            $decoded = json_decode($rawConfig, true);
+            if (is_array($decoded)) {
+                $config = $decoded;
+            }
         }
-        $contents['text'] = begonia_moment_apply_text(
-            isset($contents['text']) ? (string)$contents['text'] : '',
-            $config
+
+        $rawText = isset($contents['text']) ? (string)$contents['text'] : '';
+        $isMarkdown = strpos($rawText, '<!--markdown-->') === 0;
+        if ($isMarkdown) {
+            $rawText = substr($rawText, 15);
+        }
+        // 已有动态正文的 Markdown 标记：编辑页 text 为空时 Typecho 不再补 markdown 前缀，
+        // 从提交的旧字段 JSON 中保留该标记，避免再次保存后正文渲染方式变化
+        $previous = begonia_moment_normalize_data(
+            isset($_POST['fields']['moment']) ? $_POST['fields']['moment'] : ''
         );
+        $data = begonia_moment_normalize_data([
+            'content'  => $rawText,
+            'images'   => isset($config['images']) ? $config['images'] : [],
+            'columns'  => isset($config['columns']) ? $config['columns'] : 3,
+            'markdown' => $isMarkdown || !empty($previous['markdown']),
+        ]);
+        if (!isset($_POST['fields']) || !is_array($_POST['fields'])) {
+            $_POST['fields'] = [];
+        }
+        $_POST['fields']['moment'] = begonia_moment_encode_data($data);
+        $contents['text'] = '';
     }
 
     return $contents;
@@ -240,7 +265,7 @@ function begonia_admin_dispatch()
 }
 
 /**
- * admin/header.php 的 header 过滤 Hook：追加后台样式、分类编辑页与文章撰写页脚本
+ * admin/header.php 的 header 过滤 Hook：追加后台样式、分类编辑页、文章撰写页与页面编辑页脚本
  *
  * @param string $header
  * @param string|null $unused
@@ -254,10 +279,12 @@ function begonia_admin_header($header, $unused = null)
     $canEditCategory = $isCategoryPage && $user->pass('editor', true);
     $isPostPage = begonia_admin_is_page('write-post.php');
     $canEditPost = $isPostPage && $user->pass('contributor', true);
+    $isPagePage = begonia_admin_is_page('write-page.php');
+    $canEditPage = $isPagePage && $user->pass('editor', true);
     $isCommentsPage = begonia_admin_is_page('manage-comments.php');
     $canManageComments = $isCommentsPage && $user->pass('editor', true);
 
-    if (!$isAdministrator && !$canEditCategory && !$canEditPost && !$canManageComments) {
+    if (!$isAdministrator && !$canEditCategory && !$canEditPost && !$canEditPage && !$canManageComments) {
         return $header;
     }
 
@@ -291,7 +318,6 @@ function begonia_admin_header($header, $unused = null)
             : '/moments/{cid}.html';
         $config = [
             'now'             => begonia_timestamp_datetime(time())->format('Y-m-d H:i'),
-            'marker'          => begonia_moment_marker(),
             'momentPattern'   => begonia_route_url($momentPattern),
             'momentDatetimes' => function_exists('begonia_moment_datetime_map')
                 ? (object)begonia_moment_datetime_map()
@@ -306,6 +332,22 @@ function begonia_admin_header($header, $unused = null)
         );
         $header .= "\n" . '<script>window.begoniaPostFields = ' . $json . ';</script>';
         $scriptUrl = begonia_admin_asset_url('post-fields.js');
+        $header .= "\n" . '<script src="' . begonia_attr($scriptUrl) . '" defer></script>';
+    }
+
+    if ($canEditPage) {
+        $config = [
+            'template' => 'page-moments.php',
+            'defaults' => begonia_moments_page_default_config(),
+        ];
+        $json = json_encode(
+            $config,
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+            | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+            | JSON_INVALID_UTF8_SUBSTITUTE
+        );
+        $header .= "\n" . '<script>window.begoniaPageFields = ' . $json . ';</script>';
+        $scriptUrl = begonia_admin_asset_url('page-fields.js');
         $header .= "\n" . '<script src="' . begonia_attr($scriptUrl) . '" defer></script>';
     }
 

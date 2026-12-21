@@ -177,6 +177,30 @@ function begonia_query_moments_page_row()
 }
 
 /**
+ * 动态列表页（模板 page-moments.php）的页面设置（背景大图 / 头像 / 用户名 / 签名）
+ *
+ * 读取页面自定义字段 moments 的结构化 JSON，空值回退主题默认值。
+ *
+ * @return array{cover: string, avatar: string, name: string, bio: string}
+ */
+function begonia_query_moments_page_config()
+{
+    static $config = null;
+    if ($config !== null) {
+        return $config;
+    }
+    $raw = '';
+    $row = begonia_query_moments_page_row();
+    if ($row) {
+        $cid = (int)($row['cid'] ?? 0);
+        $fieldsMap = $cid > 0 ? begonia_query_fields_map([$cid]) : [];
+        $raw = $fieldsMap[$cid]['moments'] ?? '';
+    }
+    $config = begonia_moments_page_resolve_config($raw);
+    return $config;
+}
+
+/**
  * 动态列表首页的站内路径（不带结尾斜杠，如 /moments 或 /moments.html）
  *
  * 跟随当前「独立页面链接」样式生成；找不到动态列表页时回退 /moments。

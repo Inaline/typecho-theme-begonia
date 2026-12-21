@@ -1,26 +1,24 @@
 /**
- * 文章撰写页扩展：动态（type=moment）标题 / 缩略名 / 配图栏
+ * 文章撰写页扩展：动态（type=moment）标题 / 缩略名 / 正文 / 配图栏
  *
  *   · 选择「动态」时：
  *       - 标题输入框隐藏，改为展示自动生成的「YYYY-MM-DD HH:MM 的动态」
  *       - 缩略名自动生成 moment-YYYY-MM-DD-HH-MM（只读）
  *       - 链接展示改为「功能设置 → 永久链接」配置的样式（新文章显示 {cid} 占位，
  *         {datetime} 按发布日期生成，同一分钟有多条时同步追加 -1、-2…）
+ *       - 隐藏的自定义字段 fields[moment] 存放动态结构化 JSON：
+ *         {"content":"…","images":[…],"columns":2|3,"markdown":true|false}
  *       - 显示「动态配图」栏目：按需增删的图片链接行（默认 1 行，可点 + 添加到上限，
  *         每行带删除图标）+ 每行 2/3 个布局选择
- *       - 配图与布局序列化为 JSON 写入隐藏字段 begonia_moment_json，
- *         由服务端保存时追加到正文末尾的 %%JSON%% 标记中
- *   · 正文末尾若已有合法 %%JSON%% 标记，加载时解析回填到栏目并从正文中移除；
- *     标记后的 JSON 无法解析时原样保留在正文里，按普通文本对待
- *   · 切回「文章」时恢复原标题 / 缩略名 / 链接显示
+ *       - 编辑已有动态时读取 fields[moment] 回填正文输入框、配图行与布局
+ *   · 保存时配图与布局经隐藏字段 begonia_moment_json 提交，由服务端把正文、
+ *     配图与布局重新组装为 JSON 写回 fields[moment]，并清空正文列
+ *   · 切回「文章」时恢复原标题 / 缩略名 / 链接显示，并禁用 fields[moment]
  */
 (function () {
     'use strict';
 
     var config = window.begoniaPostFields || {};
-    var MARKER = typeof config.marker === 'string' && config.marker
-        ? config.marker
-        : '%%JSON%%';
     var MAX_IMAGES = parseInt(config.maxImages, 10);
     if (!(MAX_IMAGES > 0)) MAX_IMAGES = 36;
     var DEFAULT_NOW = typeof config.now === 'string' ? config.now : '';
@@ -58,7 +56,7 @@
         return /^(https?:\/\/|\/)/i.test(url);
     }
 
-    function normalizeConfig(parsed) {
+    function normalizeMomentData(parsed) {
         var images = [];
         var list = parsed && Array.isArray(parsed.images) ? parsed.images : [];
         list.forEach(function (item) {
@@ -68,35 +66,35 @@
             images.push(url);
         });
         images = images.slice(0, MAX_IMAGES);
-        var columnsRaw = parsed && parsed.columns !== undefined
-            ? parsed.columns
-            : (parsed ? parsed.cols : undefined);
+        var columnsRaw = parsed ? parsed.columns : undefined;
         var columns = Number(columnsRaw) === 2 ? 2 : 3;
-        return { images: images, columns: columns };
+        var content = parsed && typeof parsed.content === 'string' ? parsed.content : '';
+        var markdownRaw = parsed ? parsed.markdown : false;
+        var markdown = markdownRaw === true || markdownRaw === 1 || markdownRaw === '1';
+        return {
+            content: content,
+            images: images,
+            columns: columns,
+            markdown: markdown
+        };
     }
 
     /**
-     * 查找正文末尾的 %%JSON%% 标记
-     * 返回 { text: 移除标记后的正文, config: 规范化配置 }，无合法标记返回 null
+     * 解析自定义字段 fields[moment] 中的动态结构化 JSON
+     * 返回 { content, images, columns, markdown }，无合法数据返回 null
      */
-    function parseMarker(text) {
-        var raw = String(text == null ? '' : text);
-        var index = raw.lastIndexOf(MARKER);
-        if (index === -1) return null;
-        var jsonText = raw.slice(index + MARKER.length).trim();
-        if (!jsonText) return null;
+    function parseMomentData(raw) {
+        var text = String(raw == null ? '' : raw).trim();
+        if (!text) return null;
         try {
-            var parsed = JSON.parse(jsonText);
+            var parsed = JSON.parse(text);
             if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-            if (!Array.isArray(parsed.images)
-                && parsed.columns === undefined
-                && parsed.cols === undefined) {
+            if (!('content' in parsed)
+                && !('images' in parsed)
+                && !('columns' in parsed)) {
                 return null;
             }
-            return {
-                text: raw.slice(0, index).replace(/\s+$/, ''),
-                config: normalizeConfig(parsed)
-            };
+            return normalizeMomentData(parsed);
         } catch (e) {
             return null;
         }
@@ -127,6 +125,16 @@
             return;
         }
         form.setAttribute('data-begonia-post-fields', 'true');
+
+        /* ---------- 动态结构化数据字段（隐藏） ---------- */
+
+        var momentField = form.querySelector('input[name="fields[moment]"]');
+        if (momentField) {
+            var momentFieldRow = momentField.closest('li.field');
+            if (momentFieldRow) {
+                setHidden(momentFieldRow, true);
+            }
+        }
 
         /* ---------- 标题展示（动态模式替代输入框） ---------- */
 
@@ -258,7 +266,7 @@
         /* ---------- 状态与交互 ---------- */
 
         var isMoment = false;
-        var markerLoaded = false;
+        var momentLoaded = false;
         var savedTitle = titleInput.value;
         var savedSlug = slugInput.value;
         var imageInputs = [];
@@ -395,14 +403,27 @@
             syncHiddenJson();
         }
 
-        function loadMarkerOnce() {
-            if (markerLoaded) return;
-            markerLoaded = true;
-            var parsed = parseMarker(textarea.value);
+        function ensureMarkdownInput() {
+            if (form.querySelector('input[name="markdown"]')) return;
+            var input = createElement('input');
+            input.type = 'hidden';
+            input.name = 'markdown';
+            input.value = '1';
+            form.appendChild(input);
+        }
+
+        function loadMomentDataOnce() {
+            if (momentLoaded) return;
+            momentLoaded = true;
+            if (!momentField) return;
+            var parsed = parseMomentData(momentField.value);
             if (!parsed) return;
-            textarea.value = parsed.text;
-            setImageValues(parsed.config.images);
-            columnsSelect.value = String(parsed.config.columns);
+            textarea.value = parsed.content;
+            setImageValues(parsed.images);
+            columnsSelect.value = String(parsed.columns);
+            if (parsed.markdown) {
+                ensureMarkdownInput();
+            }
         }
 
         function applyMode() {
@@ -413,19 +434,21 @@
                     savedSlug = slugInput.value;
                 }
                 isMoment = true;
+                if (momentField) momentField.disabled = false;
                 setHidden(titleWrap, true);
                 setHidden(titleDisplay, false);
                 setHidden(slugLine, true);
                 setHidden(permalinkDisplay, false);
                 slugInput.readOnly = true;
                 setHidden(panel, false);
-                loadMarkerOnce();
+                loadMomentDataOnce();
                 if (!imageInputs.length) {
                     addImageRow('');
                 }
                 refreshTitleAndSlug();
                 syncHiddenJson();
             } else {
+                if (momentField) momentField.disabled = true;
                 if (isMoment) {
                     isMoment = false;
                     setHidden(titleWrap, false);

@@ -107,6 +107,8 @@ form.typecho-post-area .description{margin-top:.35em}
 
 /* 文章撰写页：动态模式 */
 .begonia-is-hidden{display:none!important}
+#custom-field li.field:has(input[name="fields[moment]"]){display:none}
+#custom-field li.field:has(input[name="fields[moments]"]){display:none}
 .typecho-post-area .begonia-moment-title{margin:0 0 .5em;padding:7px 0;font-size:1.17em;font-weight:bold;line-height:1.5;color:#333;word-break:break-word}
 .typecho-post-area .begonia-moment-permalink{margin-top:-0.5em;color:#AAA;font-size:.92857em;word-break:break-word}
 .begonia-moment-panel{margin:1em 0;padding:12px 15px;background:#FFF;border:1px solid #E9E9E6;border-radius:2px}
@@ -128,6 +130,19 @@ form.typecho-post-area .description{margin-top:.35em}
 .begonia-moment-layout-label{color:#555;font-weight:bold}
 .begonia-moment-layout select{height:28px}
 .begonia-moment-panel > .description{margin:4px 0 0;color:#999;font-size:.92857em}
+
+/* 独立页面编辑：动态页（page-moments.php）设置 */
+.begonia-page-moments-panel{margin:1em 0;padding:16px 18px 4px;background:#FFF;border:1px solid #E9E9E6;border-radius:2px}
+.begonia-page-moments-panel[hidden]{display:none!important}
+.begonia-page-moments-panel > h3{margin:0 0 .8em;padding-bottom:.5em;border-bottom:1px solid #E9E9E6;color:#467B96;font-size:1.05rem}
+.begonia-page-moments-panel .typecho-option{margin:0;padding:0}
+.begonia-page-moments-panel .typecho-option > li{padding:0 0 12px}
+.begonia-page-moments-panel .typecho-label{display:block;margin:0 0 4px;font-weight:bold;color:#333}
+.begonia-page-moments-panel input[type="text"]{width:100%;height:32px;padding:6px 8px;border:1px solid #D9D9D6;border-radius:2px;background:#FFF;box-sizing:border-box;font:inherit}
+.begonia-page-moments-panel .description{margin:4px 0 0;color:#999;font-size:.92857em}
+form.typecho-post-area.begonia-page-moments-mode p:has(#text),
+form.typecho-post-area.begonia-page-moments-mode .editor,
+form.typecho-post-area.begonia-page-moments-mode #wmd-preview{display:none!important}
 
 /* 移动端：左侧栏改为顶部横向可滚动栏 */
 @media (max-width: 767px) {

@@ -93,18 +93,24 @@ function begonia_query_normalize_post(array $row, array $fields, array $relation
     }
 
     // 正文渲染（与 Typecho 内容输出口径一致：Markdown 或自动段落）
-    $text = (string)($row['text'] ?? '');
-    $isMarkdown = strpos($text, '<!--markdown-->') === 0;
-    $source = $isMarkdown ? substr($text, 15) : $text;
     $momentImages = [];
     $momentColumns = 3;
-    if ($postType === 'moment' && !$isProtected) {
-        // 动态配图配置以 %%JSON%% 标记追加在正文末尾，渲染前拆出，避免作为正文显示
-        list($source, $momentConfig) = begonia_moment_split_text($source);
-        if ($momentConfig !== null) {
-            $momentImages = $momentConfig['images'];
-            $momentColumns = $momentConfig['columns'];
+    if ($postType === 'moment') {
+        // 动态正文、配图与布局统一存放在自定义字段 moment 的结构化 JSON 中
+        if ($isProtected) {
+            $isMarkdown = false;
+            $source = '';
+        } else {
+            $momentData = begonia_moment_normalize_data($fields['moment'] ?? '');
+            $isMarkdown = $momentData['markdown'];
+            $source = $momentData['content'];
+            $momentImages = $momentData['images'];
+            $momentColumns = $momentData['columns'];
         }
+    } else {
+        $text = (string)($row['text'] ?? '');
+        $isMarkdown = strpos($text, '<!--markdown-->') === 0;
+        $source = $isMarkdown ? substr($text, 15) : $text;
     }
     $headings = [];
     if ($isProtected) {

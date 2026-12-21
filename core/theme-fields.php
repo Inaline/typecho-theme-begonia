@@ -5,6 +5,8 @@
  * 在后台「撰写文章 / 编辑页面 → 自定义字段」中渲染为固定表单项，无需手动输入字段名。
  * 文章字段名与读取口径：
  *   type            文章类型：post 文章 / moment 动态
+ *   moment          动态结构化数据（仅动态使用，JSON：content / images / columns / markdown；
+ *                   由撰写页脚本与服务端保存钩子维护，后台表单中隐藏）
  *   summary         文章摘要（留空时取正文开头）
  *   cover           缩略图 URL（留空时使用封面池轮换）
  *   seo_keywords    SEO 关键词（英文逗号分隔）
@@ -14,10 +16,13 @@
  * 页面字段名与读取口径：
  *   seo_keywords    SEO 关键词（英文逗号分隔）
  *   seo_description SEO 简介
+ *   moments         动态页设置（仅模板为 page-moments.php 时使用，JSON：cover / avatar / name / bio；
+ *                   由独立页面编辑页脚本维护，后台表单中隐藏）
  */
 
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 
+use Typecho\Widget\Helper\Form\Element\Hidden;
 use Typecho\Widget\Helper\Form\Element\Number;
 use Typecho\Widget\Helper\Form\Element\Select;
 use Typecho\Widget\Helper\Form\Element\Text;
@@ -44,6 +49,16 @@ if (!function_exists('themePostFields')) {
             '选择「动态」后，内容会显示在动态页，不出现在首页文章列表和分类页。'
         );
         $layout->addItem($type);
+
+        // 动态结构化数据：后台不可见，由 admin/post-fields.js 读取回填并由保存钩子写入
+        $moment = new Hidden(
+            'moment',
+            null,
+            null,
+            '动态数据',
+            null
+        );
+        $layout->addItem($moment);
 
         $summary = new Textarea(
             'summary',
@@ -120,6 +135,16 @@ if (!function_exists('themePageFields')) {
         if (!is_object($layout)) {
             return;
         }
+
+        // 动态页设置：后台不可见，由 admin/page-fields.js 读取回填并序列化
+        $moments = new Hidden(
+            'moments',
+            null,
+            null,
+            '动态页设置数据',
+            null
+        );
+        $layout->addItem($moments);
 
         $seoKeywords = new Text(
             'seo_keywords',
