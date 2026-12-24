@@ -171,3 +171,82 @@ form.typecho-post-area.begonia-page-moments-mode #wmd-preview{display:none!impor
 /* 后台评论列表：完整 IP 属地与设备信息 */
 .comment-meta .begonia-comment-location,
 .comment-meta .begonia-comment-device{display:inline-block;margin-top:2px;color:#888;font-size:.92em}
+
+/* 数据统计：分组内容、卡片、图表与列表 */
+.begonia-admin-statistics [data-begonia-settings]{
+    --begonia-chart-1:#2F7FB8;
+    --begonia-chart-2:#C97B45;
+    --begonia-chart-grid:#E4E4E0;
+    --begonia-chart-axis:#777;
+    --begonia-chart-legend:#555;
+    --begonia-chart-label:#555;
+    --begonia-chart-surface:#F6F6F3;
+    --begonia-chart-crosshair:#C2C2C2;
+}
+.begonia-stats-content{flex:1 1 auto;min-width:0;width:auto}
+.begonia-stats-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;margin:0 0 16px}
+.begonia-stats-range{flex:0 0 auto}
+.begonia-stats-range-note{color:#999;font-size:.9em;font-variant-numeric:tabular-nums}
+.begonia-stats-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 24px}
+.begonia-stats-tile{display:flex;align-items:flex-start;gap:12px;min-width:0;padding:16px;background:#FFF;border:1px solid #E9E9E6;border-radius:2px;color:#444;text-decoration:none;box-sizing:border-box}
+a.begonia-stats-tile:hover{border-color:#C5D8E2;background:#FCFDFD;color:#444;text-decoration:none}
+a.begonia-stats-tile:focus-visible{outline:2px solid #467B96;outline-offset:1px}
+.begonia-stats-tile-icon{flex:0 0 36px;width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;background:#F3F8FA;color:#467B96;border-radius:2px;font-size:1.1em;line-height:1}
+.begonia-stats-tile-body{display:flex;flex-direction:column;min-width:0;gap:2px}
+.begonia-stats-tile-label{color:#777;font-size:.88em;line-height:1.4}
+.begonia-stats-tile-value{color:#333;font-size:1.6em;font-weight:600;line-height:1.25;word-break:break-all}
+.begonia-stats-tile-note{color:#999;font-size:.82em;line-height:1.4}
+.begonia-stats-block{margin:24px 0 0}
+.begonia-stats-heading{margin:0 0 10px;color:#555;font-size:.95rem;font-weight:bold;line-height:1.4}
+.begonia-stats-chart{position:relative;width:100%;height:300px;padding:0;border:0;background:transparent}
+.begonia-stats-chart canvas{display:block}
+.begonia-stats-chart canvas[hidden]{display:none}
+.begonia-stats-legend{position:absolute;z-index:2;top:4px;left:8px;display:flex;flex-wrap:wrap;gap:4px 16px;color:#555;font-size:12px;line-height:1.5;pointer-events:none}
+.begonia-stats-legend[hidden]{display:none}
+.begonia-stats-legend-item{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.begonia-stats-legend-key{display:inline-block;flex:0 0 16px;width:16px;height:2px;border-radius:1px}
+.begonia-stats-legend-name{color:#555}
+.begonia-stats-chart-error{margin:0;padding:60px 16px;color:#999;text-align:center}
+.begonia-stats-empty{margin:0 0 24px;padding:28px 16px;background:#FFF;border:1px solid #E9E9E6;border-radius:2px;color:#999;text-align:center}
+.begonia-stats-details{margin:12px 0 0}
+.begonia-stats-details > summary{display:inline-block;padding:2px 0;color:#467B96;font-size:.92em;cursor:pointer}
+.begonia-stats-details > summary:hover{color:#499BC3}
+.begonia-stats-details[open] > summary{margin-bottom:8px}
+.begonia-stats-pager{flex-wrap:wrap;gap:4px 0;margin:6px 0 0}
+.begonia-stats-table-scroll{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.begonia-stats-table{min-width:380px}
+.begonia-stats-table--list{min-width:560px}
+.begonia-stats-table--comments{min-width:680px}
+.begonia-stats-table td,.begonia-stats-table th{vertical-align:middle}
+.begonia-stats-num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.begonia-stats-kind,.begonia-stats-status,.begonia-stats-role{display:inline-block;padding:1px 6px;border-radius:2px;font-size:.84em;line-height:1.5;white-space:nowrap;vertical-align:middle}
+.begonia-stats-kind{background:#F3F3F0;color:#666}
+.begonia-stats-status{background:#F3F8FA;color:#467B96}
+.begonia-stats-role{background:#F3F3F0;color:#777}
+.begonia-stats-comment-author{display:flex;align-items:center;gap:8px;min-width:0}
+.begonia-stats-avatar{flex:0 0 32px;width:32px;height:32px;border-radius:2px;object-fit:cover;display:inline-flex;align-items:center;justify-content:center;background:#F3F3F0;color:#777;font-size:.95em;line-height:1}
+.begonia-stats-comment-name{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
+.begonia-stats-comment-author-name{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#333;font-weight:bold}
+.begonia-stats-comment-excerpt{display:-webkit-box;overflow:hidden;color:#555;text-overflow:ellipsis;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
+.begonia-stats-comment-excerpt:hover{color:#467B96}
+.begonia-stats-tooltip{position:absolute;z-index:10;top:0;left:0;box-sizing:border-box;min-width:110px;padding:8px 10px;background:#FFF;border:1px solid #E1E1DE;border-radius:2px;box-shadow:0 2px 8px rgba(0,0,0,.08);color:#555;font-size:12px;line-height:1.6;white-space:nowrap;pointer-events:none}
+.begonia-stats-tooltip[hidden]{display:none}
+.begonia-stats-tooltip-title{margin:0 0 3px;color:#333;font-weight:600}
+.begonia-stats-tooltip-row{display:flex;align-items:center;gap:6px}
+.begonia-stats-tooltip-key{flex:0 0 12px;width:12px;height:2px;border-radius:1px}
+.begonia-stats-tooltip-value{color:#333;font-weight:600;font-variant-numeric:tabular-nums}
+.begonia-stats-tooltip-name{color:#777}
+@media (max-width: 900px) {
+    .begonia-stats-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width: 767px) {
+    .begonia-stats-content{width:100%}
+    .begonia-stats-toolbar{align-items:flex-start;flex-direction:column}
+    .begonia-stats-chart{height:240px}
+    .begonia-stats-table{min-width:360px}
+    .begonia-stats-table--list{min-width:520px}
+    .begonia-stats-table--comments{min-width:640px}
+}
+@media (max-width: 420px) {
+    .begonia-stats-tiles{grid-template-columns:minmax(0,1fr)}
+}

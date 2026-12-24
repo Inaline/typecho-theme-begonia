@@ -45,6 +45,12 @@
             }
         }
 
+        try {
+            root.dispatchEvent(new CustomEvent('begonia:panelchange', { detail: { name: name } }));
+        } catch (e) {
+            // 旧浏览器不支持 CustomEvent 时忽略，图表在首次显示时仍会初始化
+        }
+
         return true;
     }
 

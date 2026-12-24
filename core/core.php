@@ -50,6 +50,7 @@ require_once BEGONIA_CORE_DIR . '/comment-meta.php';
 require_once BEGONIA_CORE_DIR . '/query/terms.php';
 require_once BEGONIA_CORE_DIR . '/query/pagination.php';
 require_once BEGONIA_CORE_DIR . '/query/stats.php';
+require_once BEGONIA_CORE_DIR . '/query/statistics.php';
 require_once BEGONIA_CORE_DIR . '/placeholder.php';
 require_once BEGONIA_CORE_DIR . '/moment.php';
 require_once BEGONIA_CORE_DIR . '/permalink.php';

@@ -210,6 +210,10 @@ function begonia_admin_routes()
             'label'   => '功能设置',
             'handler' => 'begonia_admin_handle_features',
         ],
+        'statistics' => [
+            'label'   => '数据统计',
+            'handler' => 'begonia_admin_handle_statistics',
+        ],
     ];
 }
 
@@ -288,7 +292,8 @@ function begonia_admin_header($header, $unused = null)
     $header .= "\n" . '<link rel="stylesheet" href="' . begonia_attr($url) . '">';
 
     $isSettings = $isAdministrator && begonia_admin_current_route() === 'settings';
-    if ($isSettings || $canEditCategory) {
+    $isStatistics = $isAdministrator && begonia_admin_current_route() === 'statistics';
+    if ($isSettings || $isStatistics || $canEditCategory) {
         $header .= "\n" . '<link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/font-awesome/6.7.2/css/all.min.css">';
     }
 
@@ -513,5 +518,47 @@ function begonia_admin_handle_features()
     $formAction = $security->getAdminUrl('extending.php?__begonia=features');
 
     require BEGONIA_DIR . '/admin/feature-settings.php';
+    exit;
+}
+
+/**
+ * 处理「数据统计」页面：权限校验、准备统计并渲染页面
+ */
+function begonia_admin_handle_statistics()
+{
+    $options = \Widget\Options::alloc();
+    $user = \Widget\User::alloc();
+    $menu = \Widget\Menu::alloc();
+    $request = $options->request;
+
+    $user->pass('administrator');
+    begonia_admin_reset_menu_state($menu);
+
+    $menu->title = '数据统计';
+    $menu->addLink = null;
+
+    $panelKeys = ['overview', 'visits', 'publishing', 'comments'];
+    $activePanel = $request->get('panel');
+    $activePanel = is_scalar($activePanel) ? (string)$activePanel : 'overview';
+    if (!in_array($activePanel, $panelKeys, true)) {
+        $activePanel = 'overview';
+    }
+
+    $ranges = begonia_query_statistics_ranges();
+    $visitRange = begonia_query_statistics_normalize_range($request->get('visit_range', 7));
+    $publishRange = begonia_query_statistics_normalize_range($request->get('publish_range', 7));
+    $commentRange = begonia_query_statistics_normalize_range($request->get('comment_range', 7));
+    $publishedPage = begonia_query_statistics_normalize_page($request->get('published_page', 1));
+    $pendingPage = begonia_query_statistics_normalize_page($request->get('pending_page', 1));
+    $commentPage = begonia_query_statistics_normalize_page($request->get('comment_page', 1));
+
+    $overview = begonia_query_statistics_overview();
+    $visits = begonia_query_statistics_visits($visitRange);
+    $publishing = begonia_query_statistics_publishing($publishRange, $publishedPage, $pendingPage);
+    $comments = begonia_query_statistics_comments($commentRange, $commentPage);
+
+    $statisticsBaseUrl = begonia_admin_route_url('statistics');
+
+    require BEGONIA_DIR . '/admin/statistics.php';
     exit;
 }
