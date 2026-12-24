@@ -1,8 +1,11 @@
 /**
- * 搜索页（DESIGN.md §7.15）
+ * 搜索页（服务端搜索）
  *
- * 默认空态；输入变化 300ms 防抖后用 Fuse.js 搜索（共用 search-core.js）。
- * 结果沿用首页 .post-card，前端每页 10 篇分页；?q= 用于承接浮层跳转。
+ * 相对 Hugo 原版的改动：由浏览器内全量结果分页改为每次翻页请求
+ * POST /api/search 并在服务端分页（DESIGN.md §8.7）。
+ *
+ * 默认空态；输入变化 300ms 防抖后调用 POST /api/search（共用 search-core.js）。
+ * 结果沿用首页 .post-card，分页由服务端完成；?q= 用于承接浮层跳转。
  * 分页翻页不改变 URL。
  */
 (function () {
@@ -31,10 +34,16 @@
     var core = window.inalineSearchCore;
     if (!results || !empty || !list) return;
 
-    var allResults = [];
     var pageSize = parseInt(list.getAttribute('data-page-size'), 10) || 10;
-    var current = 1;
+    var stateData = {
+      query: '',
+      page: 1,
+      total: 0,
+      totalPages: 0,
+      items: []
+    };
     var timer = null;
+    var hideTimer = null;
     var searchToken = 0;
     var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -57,11 +66,11 @@
 
         // 保留 Swup 写入的 history.state（source / index），只更新 url，
         // 否则后退 / 前进要么被当成外部历史，要么回到旧的 ?q=。
-        var state = window.history.state;
-        if (state && typeof state === 'object') {
-          state = Object.assign({}, state, { url: next });
+        var historyState = window.history.state;
+        if (historyState && typeof historyState === 'object') {
+          historyState = Object.assign({}, historyState, { url: next });
         }
-        window.history.replaceState(state, '', next);
+        window.history.replaceState(historyState, '', next);
       } catch (e) {
         /* 隐私模式 / 旧浏览器：忽略 URL 同步 */
       }
@@ -78,10 +87,6 @@
         pager.hidden = true;
         pager.innerHTML = '';
       }
-    }
-
-    function totalPages() {
-      return Math.max(1, Math.ceil(allResults.length / pageSize));
     }
 
     function scrollToResults() {
@@ -106,13 +111,14 @@
 
     function buildPager() {
       if (!pager) return;
-      var pages = totalPages();
+      var pages = Math.max(0, stateData.totalPages);
       pager.innerHTML = '';
       if (pages <= 1) {
         pager.hidden = true;
         return;
       }
       pager.hidden = false;
+      var current = stateData.page;
       if (current > 1) pager.appendChild(stepLink(current - 1, 'fa-chevron-left', '上一页'));
       for (var i = 1; i <= pages; i++) {
         if (i === current) {
@@ -138,21 +144,44 @@
       if (current < pages) pager.appendChild(stepLink(current + 1, 'fa-chevron-right', '下一页'));
     }
 
-    function render(scroll) {
-      list.textContent = '';
-      if (count) count.textContent = '共 ' + allResults.length + ' 条';
+    function cancelHide() {
+      window.clearTimeout(hideTimer);
+      hideTimer = null;
+      if (results) results.classList.remove('is-leaving');
+    }
 
-      if (!allResults.length) {
+    function finishHide() {
+      cancelHide();
+      results.hidden = true;
+      empty.hidden = false;
+      if (core) core.clearList(list);
+      else list.textContent = '';
+      stateData.query = '';
+      stateData.page = 1;
+      stateData.total = 0;
+      stateData.totalPages = 0;
+      stateData.items = [];
+      hidePager();
+      setStatus('');
+      if (count) count.textContent = '共 0 条';
+      writeQuery('');
+    }
+
+    function render(scroll) {
+      if (core) core.clearList(list);
+      else list.textContent = '';
+      if (count) count.textContent = '共 ' + stateData.total + ' 条';
+
+      if (!stateData.total || !stateData.items.length) {
         setStatus('没有找到相关内容');
         hidePager();
         return;
       }
 
       setStatus('');
-      var start = (current - 1) * pageSize;
-      var end = Math.min(start + pageSize, allResults.length);
-      for (var i = start; i < end; i++) {
-        list.appendChild(core.createCard(allResults[i], i - start));
+      var terms = core ? core.splitTerms(stateData.query) : [];
+      for (var i = 0; i < stateData.items.length; i++) {
+        list.appendChild(core.createCard(stateData.items[i], i, terms));
       }
       core.bindCards();
       buildPager();
@@ -160,88 +189,118 @@
     }
 
     function go(pageNo) {
-      current = Math.min(Math.max(1, pageNo), totalPages());
-      render(true);
+      if (!stateData.query) return;
+      var pages = Math.max(1, stateData.totalPages);
+      var target = Math.min(Math.max(1, pageNo), pages);
+      runSearch(stateData.query, target, true);
     }
 
-    function showShell() {
-      results.hidden = false;
-      empty.hidden = true;
-      list.textContent = '';
-      hidePager();
-    }
-
-    function runSearch(query) {
+    function runSearch(query, pageNo, scrollAfter) {
       if (!core) {
-        showShell();
-        setStatus('搜索组件加载失败');
+        cancelHide();
+        results.hidden = false;
+        empty.hidden = true;
+        setStatus('搜索暂时不可用，请稍后再试');
         return;
       }
 
       var token = ++searchToken;
-      showShell();
-      setStatus('正在搜索…');
+      var targetPage = Math.max(1, parseInt(pageNo, 10) || 1);
+      cancelHide();
+      results.hidden = false;
+      empty.hidden = true;
+      hidePager();
 
-      core.search(query).then(function (data) {
+      // 旧卡片先快速淡出再清空，避免页面高度突然塌陷；请求够快时直接由新结果接管
+      var showLoading = function () {
         if (token !== searchToken || initToken !== requestToken || !input.isConnected) return;
-        allResults = data;
-        current = 1;
+        setStatus('正在搜索…');
+      };
+      if (list.children.length) {
+        setStatus('');
+        core.leaveList(list, showLoading);
+      } else {
+        core.clearList(list);
+        showLoading();
+      }
+
+      core.search(query, { page: targetPage, pageSize: pageSize }).then(function (data) {
+        if (token !== searchToken || initToken !== requestToken || !input.isConnected) return;
+        stateData.query = query;
+        stateData.page = parseInt(data.page, 10) || targetPage;
+        stateData.total = parseInt(data.total, 10) || 0;
+        stateData.totalPages = parseInt(data.total_pages, 10) || 0;
+        stateData.items = Array.isArray(data.items) ? data.items : [];
         writeQuery(query);
-        render(false);
+        render(!!scrollAfter);
       }).catch(function () {
         if (token !== searchToken || initToken !== requestToken || !input.isConnected) return;
-        allResults = [];
-        current = 1;
-        list.textContent = '';
+        stateData.page = 1;
+        stateData.total = 0;
+        stateData.totalPages = 0;
+        stateData.items = [];
+        core.clearList(list);
         hidePager();
         if (count) count.textContent = '共 0 条';
-        setStatus('搜索索引加载失败，请稍后再试');
+        setStatus('搜索失败，请稍后再试');
       });
     }
 
-    function hideResults() {
+    function hideResults(immediate) {
       searchToken++;
       window.clearTimeout(timer);
-      results.hidden = true;
-      empty.hidden = false;
-      list.textContent = '';
-      allResults = [];
-      current = 1;
-      hidePager();
-      setStatus('');
-      if (count) count.textContent = '共 0 条';
-      writeQuery('');
+      cancelHide();
+
+      var reducedMotion = core && core.prefersReducedMotion ? core.prefersReducedMotion() : reduced;
+      if (immediate || results.hidden || reducedMotion) {
+        finishHide();
+        return;
+      }
+
+      // 整块结果区淡出时由容器统一负责，卡片不再单独播放退场
+      if (core) core.cancelLeave(list);
+      var token = searchToken;
+      results.classList.add('is-leaving');
+      hideTimer = window.setTimeout(function () {
+        hideTimer = null;
+        if (token !== searchToken) return;
+        finishHide();
+      }, 140);
     }
 
     function onInput() {
       window.clearTimeout(timer);
+      // 作废正在进行的请求与旧动画回调，避免旧结果闪回
+      searchToken++;
       var query = input.value.trim();
       if (!query) {
         hideResults();
         return;
       }
+      // 若结果区正因清空输入而淡出，重新输入时先让它恢复显示
+      cancelHide();
       timer = window.setTimeout(function () {
         if (!input.isConnected) return;
-        runSearch(query);
+        runSearch(query, 1, false);
       }, DEBOUNCE);
     }
 
     input.addEventListener('input', onInput);
 
-    if (core) core.load().catch(function () {});
-
     activeCleanup = function () {
       requestToken++;
       searchToken++;
       window.clearTimeout(timer);
+      cancelHide();
+      if (core) core.cancelLeave(list);
     };
 
     var initial = readQuery();
     if (initial) {
       input.value = initial;
-      runSearch(initial);
+      runSearch(initial, 1, false);
     } else {
-      hideResults();
+      hideResults(true);
     }
   }
 

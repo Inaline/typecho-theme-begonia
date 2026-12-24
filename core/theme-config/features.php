@@ -10,11 +10,50 @@
  * 头像分组管理评论头像服务地址、默认头像与附加参数
  * （配置路径 avatar.*），默认使用国内可访问的 WeAvatar。评论分组管理
  * 设备信息与 IP 属地开关、属地查询服务预设、QQ 邮箱头像开关与各角色
- * 评论者标签（配置路径 comments.*）。
+ * 评论者标签（配置路径 comments.*）。搜索分组管理搜索页指定与每页结果数
+ * （配置路径 search.*）。
  * 面向用户的 label / description 只写作用与填写格式，不写实现细节。
  */
 
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
+
+/**
+ * 「搜索」分组的搜索页面候选项（cid => 显示标题）
+ *
+ * 仅列出已发布且模板为「搜索页」的独立页面；0 表示自动选择。
+ *
+ * @return array<string, string>
+ */
+function begonia_feature_search_page_options()
+{
+    $options = ['0' => '自动选择（默认）'];
+    if (!function_exists('begonia_query_search_page_candidates')) {
+        return $options;
+    }
+    $rows = begonia_query_search_page_candidates();
+    $titles = [];
+    foreach ($rows as $row) {
+        $cid = (int)($row['cid'] ?? 0);
+        if ($cid <= 0) {
+            continue;
+        }
+        $title = trim((string)($row['title'] ?? ''));
+        if ($title === '') {
+            $title = '未命名页面';
+        }
+        $titles[$cid] = $title;
+    }
+    $counts = array_count_values($titles);
+    $seen = [];
+    foreach ($titles as $cid => $title) {
+        if (isset($counts[$title]) && $counts[$title] > 1) {
+            $seen[$title] = isset($seen[$title]) ? $seen[$title] + 1 : 1;
+            $title .= '（' . $seen[$title] . '）';
+        }
+        $options[(string)$cid] = $title;
+    }
+    return $options;
+}
 
 /**
  * 功能设置页分组与字段定义
@@ -170,6 +209,27 @@ function begonia_feature_config_schema()
                     'mode_name'   => 'robots_mode',
                     'custom_name' => 'robots_custom',
                     'rows'        => 10,
+                ],
+            ],
+        ],
+        'search' => [
+            'title'  => '搜索',
+            'fields' => [
+                'search_page' => [
+                    'type'        => 'page_select',
+                    'label'       => '搜索页面',
+                    'description' => '选择用作搜索页的独立页面，搜索页会显示该页面的标题和描述。可选页面是创建页面时把「自定义模板」设为「搜索页」的页面；有多个时以这里选择的为准，选择「自动选择」时会使用最早创建的一个；没有可用页面时会自动使用默认搜索页。',
+                    'options'     => begonia_feature_search_page_options(),
+                    'config'      => 'search.page_cid',
+                ],
+                'search_page_size' => [
+                    'type'        => 'number',
+                    'label'       => '每页结果数量',
+                    'description' => '搜索页每页显示多少条结果，填写 1 到 50 之间的整数，默认 10。',
+                    'min'         => 1,
+                    'max'         => 50,
+                    'step'        => 1,
+                    'config'      => 'search.page_size',
                 ],
             ],
         ],
@@ -332,6 +392,16 @@ function begonia_feature_config_option_fields()
             'type'   => 'text',
             'config' => 'robots.custom',
         ],
+        'search_page' => [
+            'type'   => 'page_select',
+            'config' => 'search.page_cid',
+        ],
+        'search_page_size' => [
+            'type'   => 'number',
+            'min'    => 1,
+            'max'    => 50,
+            'config' => 'search.page_size',
+        ],
         'avatar_base' => [
             'type'   => 'text',
             'config' => 'avatar.base_url',
@@ -395,6 +465,8 @@ function begonia_feature_config_values()
         'sitemap_weight_moments'    => number_format(begonia_sitemap_weight('moments'), 1, '.', ''),
         'robots_mode'          => begonia_robots_mode(),
         'robots_custom'        => begonia_robots_custom(),
+        'search_page'          => (string)max(0, (int)begonia_config('search.page_cid', 0)),
+        'search_page_size'     => (string)begonia_search_page_size(),
         'avatar_base'          => begonia_avatar_base_url(),
         'avatar_default'       => begonia_avatar_default_value(),
         'avatar_params'        => begonia_avatar_params(),
@@ -468,6 +540,12 @@ function begonia_feature_config_read_request($request)
         $roles[$role] = trim($label);
     }
 
+    $searchPage = $readText('search_page');
+    if ($searchPage === '') {
+        $searchPage = '0';
+    }
+    $searchPageSize = $readText('search_page_size');
+
     $result = [
         'moments_link_pattern'    => $pattern,
         'rss_url'                 => $rssUrl,
@@ -479,6 +557,8 @@ function begonia_feature_config_read_request($request)
         'sitemap_txt_enable'      => $sitemapTxtEnable,
         'robots_mode'             => $robotsMode,
         'robots_custom'           => $robotsCustom,
+        'search_page'             => $searchPage,
+        'search_page_size'        => $searchPageSize,
         'avatar_base'             => $readText('avatar_base'),
         'avatar_default'          => $readText('avatar_default'),
         'avatar_params'           => $readText('avatar_params'),
@@ -584,6 +664,23 @@ function begonia_feature_config_save_request($request)
         }
     }
 
+    $searchPageRaw = trim((string)$values['search_page']);
+    if ($searchPageRaw === '') {
+        $searchPageRaw = '0';
+    }
+    $searchPageOptions = begonia_feature_search_page_options();
+    if (!ctype_digit($searchPageRaw) || !isset($searchPageOptions[(string)(int)$searchPageRaw])) {
+        $errors[] = '搜索页面：请选择一个可用的搜索页面。';
+    } else {
+        $values['search_page'] = (string)(int)$searchPageRaw;
+    }
+    $searchPageSizeRaw = trim((string)$values['search_page_size']);
+    if (!preg_match('/^\d+$/', $searchPageSizeRaw) || (int)$searchPageSizeRaw < 1 || (int)$searchPageSizeRaw > 50) {
+        $errors[] = '每页结果数量：请填写 1 到 50 之间的整数。';
+    } else {
+        $values['search_page_size'] = (string)(int)$searchPageSizeRaw;
+    }
+
     $baseError = begonia_avatar_validate_base($values['avatar_base']);
     if ($baseError !== '') {
         $errors[] = '头像服务地址：' . $baseError;
@@ -643,6 +740,8 @@ function begonia_feature_config_save_request($request)
             'sitemap_weight_moments'  => $values['sitemap_weight_moments'],
             'robots_mode'             => $values['robots_mode'],
             'robots_custom'           => $values['robots_custom'],
+            'search_page'             => $values['search_page'],
+            'search_page_size'        => $values['search_page_size'],
             'avatar_base'             => $values['avatar_base'],
             'avatar_default'          => $values['avatar_default'],
             'avatar_params'           => $values['avatar_params'],

@@ -7,7 +7,16 @@
 
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 
-$page = begonia_page_search();
+$currentPage = null;
+try {
+    if (isset($this) && is_object($this)) {
+        $currentPage = begonia_query_current_page($this);
+    }
+} catch (\Throwable $e) {
+    $currentPage = null;
+}
+$page = begonia_page_search($currentPage);
+$searchPageSize = function_exists('begonia_search_page_size') ? begonia_search_page_size() : 10;
 
 begonia_component('page-start.php', ['page' => $page, 'archive' => $this]);
 begonia_component('search-hero.php', ['page' => $page]);
@@ -26,7 +35,7 @@ begonia_component('search-hero.php', ['page' => $page]);
         </header>
 
         <p class="search-status" data-search-page-status hidden></p>
-        <div class="post-list search-page-post-list" data-search-page-list data-page-size="10"></div>
+        <div class="post-list search-page-post-list" data-search-page-list data-page-size="<?php echo (int)$searchPageSize; ?>"></div>
         <nav class="pager search-page-pager" data-search-page-pager aria-label="搜索结果分页" hidden></nav>
       </section>
     </div>

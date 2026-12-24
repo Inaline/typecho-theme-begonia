@@ -211,10 +211,22 @@ function begonia_sitemap_collect_entries()
         ];
     }
 
-    // 独立页面（排除密码保护内容）
+    // 独立页面（排除密码保护内容与搜索页模板页面）
+    $searchPageCids = [];
+    if (function_exists('begonia_query_search_page_candidates')) {
+        foreach (begonia_query_search_page_candidates() as $searchRow) {
+            $searchCid = (int)($searchRow['cid'] ?? 0);
+            if ($searchCid > 0) {
+                $searchPageCids[$searchCid] = true;
+            }
+        }
+    }
     $pages = function_exists('begonia_query_collect_pages') ? begonia_query_collect_pages() : [];
     foreach ($pages as $page) {
         if (!empty($page['is_protected'])) {
+            continue;
+        }
+        if (isset($searchPageCids[(int)($page['cid'] ?? 0)])) {
             continue;
         }
         $permalink = trim((string)($page['permalink'] ?? ''));

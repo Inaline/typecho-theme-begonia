@@ -2,6 +2,7 @@
 /**
  * 全局脚本（Hugo baseof.html 末尾脚本顺序与 defer 保持不变，并追加主题自有脚本）
  *
+ * 搜索已改为服务端接口（POST /api/search），不再加载 Fuse.js 与 /index.json。
  * 评论区已切换为 Typecho 原生接口：加载 format.js（预览）与主题自有 comments.js；
  * Waline 系列脚本保留在 assets/js/ 中但不再加载。
  */
@@ -12,7 +13,6 @@ $scripts = [
     'main.js',
     'lightbox.js',
     'tabs.js',
-    'vendor/fuse.min.js',
     'search-core.js',
     'search.js',
     'format.js',

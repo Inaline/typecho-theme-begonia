@@ -53,6 +53,7 @@ $sampleMomentDatetime = '2026-12-20-14-30';
     $isRoleLabels = ($type === 'role_labels');
     $isToggle = ($type === 'toggle');
     $isChoice = ($type === 'choice');
+    $isPageSelect = ($type === 'page_select');
     $isNumber = ($type === 'number' || $type === 'priority');
     $value = ($isRoleLabels || is_array($rawValue)) ? '' : (string)$rawValue;
     $roleLabels = $isRoleLabels && is_array($rawValue) ? $rawValue : [];
@@ -137,6 +138,18 @@ $sampleMomentDatetime = '2026-12-20-14-30';
                                         </div>
 <?php endforeach; ?>
                                     </div>
+<?php elseif ($isPageSelect): ?>
+<?php
+    $pageOptions = isset($field['options']) && is_array($field['options']) ? $field['options'] : [];
+    if ($value !== '' && !isset($pageOptions[$value])) {
+        $pageOptions[$value] = '当前页面不可用，请重新选择';
+    }
+?>
+                                    <select id="<?php echo begonia_attr($id); ?>" name="<?php echo begonia_attr($key); ?>" class="w-100">
+<?php foreach ($pageOptions as $optionValue => $optionLabel): ?>
+                                        <option value="<?php echo begonia_attr((string)$optionValue); ?>"<?php echo (string)$optionValue === $value ? ' selected' : ''; ?>><?php echo begonia_e((string)$optionLabel); ?></option>
+<?php endforeach; ?>
+                                    </select>
 <?php else: ?>
 <?php $suggestions = isset($field['suggestions']) && is_array($field['suggestions']) ? $field['suggestions'] : []; ?>
                                     <input id="<?php echo begonia_attr($id); ?>" name="<?php echo begonia_attr($key); ?>" type="text" class="w-100" value="<?php echo begonia_attr($value); ?>" placeholder="<?php echo begonia_attr($field['placeholder'] ?? ''); ?>" autocomplete="off"<?php echo $suggestions ? ' list="' . begonia_attr($id . '-suggestions') . '"' : ''; ?> />

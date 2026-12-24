@@ -214,6 +214,21 @@ function begonia_author_avatar()
 }
 
 /**
+ * 搜索页每页显示的结果数（1–50，默认 10）
+ */
+function begonia_search_page_size()
+{
+    $size = (int)begonia_config('search.page_size', 10);
+    if ($size < 1) {
+        $size = 10;
+    }
+    if ($size > 50) {
+        $size = 50;
+    }
+    return $size;
+}
+
+/**
  * 数字格式（对应 Hugo partials/format-number.html）
  */
 function begonia_format_number($value, $unit = true)

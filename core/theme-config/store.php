@@ -64,6 +64,8 @@ function begonia_theme_config_cast($raw, array $field)
             return begonia_theme_footer_links_normalize($raw);
         case 'datetime_local':
             return begonia_datetime_local_normalize($raw);
+        case 'page_select':
+            return max(0, (int)$raw);
         case 'role_labels':
             if (!is_array($raw)) {
                 return [];

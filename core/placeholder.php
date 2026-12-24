@@ -546,17 +546,69 @@ function begonia_page_archives_post(array $post)
     ]);
 }
 
-function begonia_page_search()
+function begonia_page_search($post = null)
 {
+    if (is_array($post)) {
+        return begonia_page_search_post($post);
+    }
+    $path = function_exists('begonia_query_search_page_path')
+        ? begonia_query_search_page_path()
+        : '/search/';
     return begonia_page_base([
         'route'          => 'search',
         'title'          => '搜索',
         'description'    => '在凌栖の杂货铺的文章、动态与标签里搜索。',
         'section'        => 'search',
-        'canonical_path' => '/search/',
+        'canonical_path' => $path,
         'body_class'     => 'has-post-hero',
         'main_class'     => 'main--search',
         'show_footer_cover' => true,
+        'menu_active'    => $path,
+    ]);
+}
+
+/**
+ * 搜索页页面上下文（由真实 Typecho 独立页构造）
+ */
+function begonia_page_search_post(array $post)
+{
+    $title = trim((string)($post['title'] ?? ''));
+    if ($title === '') {
+        $title = '搜索';
+    }
+    $descriptionSource = trim((string)($post['seo_description'] ?? ''));
+    if ($descriptionSource === '') {
+        $descriptionSource = trim((string)($post['summary'] ?? ''));
+    }
+    if ($descriptionSource === '') {
+        $descriptionSource = (string)begonia_config('site.description', '');
+    }
+    $keywords = trim((string)($post['seo_keywords'] ?? ''));
+    if ($keywords === '') {
+        $keywords = (string)begonia_config('site.keywords', '');
+    }
+    $author = trim((string)($post['author'] ?? ''));
+    if ($author === '') {
+        $author = (string)begonia_config('site.author', '');
+    }
+    $path = (string)($post['url'] ?? '');
+    if ($path === '') {
+        $path = function_exists('begonia_query_search_page_path')
+            ? begonia_query_search_page_path()
+            : '/search/';
+    }
+    return begonia_page_base([
+        'route'             => 'search',
+        'title'             => $title,
+        'description'       => begonia_truncate($descriptionSource, 160),
+        'keywords'          => $keywords,
+        'author'            => $author,
+        'section'           => 'search',
+        'canonical_path'    => $path,
+        'body_class'        => 'has-post-hero',
+        'main_class'        => 'main--search',
+        'show_footer_cover' => true,
+        'menu_active'       => $path,
     ]);
 }
 

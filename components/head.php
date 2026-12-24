@@ -98,7 +98,6 @@ $ogLocale = $site['locale'] ?? 'zh_CN';
     'lang'        => $lang,
 ]); ?>
 
-<link rel="search" type="application/json" href="/index.json">
 <meta name="begonia-api-base" content="<?php echo begonia_attr(begonia_route_url('/api')); ?>">
 
 <script>

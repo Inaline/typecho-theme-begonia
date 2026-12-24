@@ -1,11 +1,14 @@
 /**
- * 全屏搜索浮层（DESIGN.md §7.15）
+ * 全屏搜索浮层（DESIGN.md §7.15 / §8.7）
+ *
+ * 相对 Hugo 原版的改动：搜索请求改由 search-core.js 调用服务端
+ * POST /api/search，开合 / 聚焦 / 快捷键 / Swup 适配逻辑保持不变。
  *
  * 交互：
  *  - 点击 Header 搜索按钮：浮层打开，搜索框在视口中央，不自动聚焦；
  *  - 点击 [data-search-open]（如 404 页「搜索文章」）：打开并直接聚焦输入框；
  *  - 点击 / 聚焦搜索框：搜索框上移到顶部；
- *  - 输入变化 300ms 防抖后：Fuse.js 搜索 /index.json，展示最多 5 条结果；
+ *  - 输入变化 300ms 防抖后：POST /api/search，展示最多 5 条结果；
  *  - ⌘ / Ctrl K：打开并直接聚焦输入框；Esc / 关闭按钮 / 点浮层空白收起；
  *  - 关闭 / 重新打开时清空输入并复位到居中初态。
  *
@@ -34,6 +37,7 @@
     core: null,
     lastFocus: null,
     timer: null,
+    hideTimer: null,
     searchToken: 0
   };
 
@@ -93,38 +97,73 @@
     if (state.moreWrap) state.moreWrap.hidden = true;
   }
 
-  function clearResults() {
-    if (state.list) state.list.textContent = '';
-    setStatus('');
-    hideMore();
+  /** 取消结果区的淡出，恢复可见（用于新搜索打断清空淡出） */
+  function cancelHide() {
+    window.clearTimeout(state.hideTimer);
+    state.hideTimer = null;
+    if (state.results) state.results.classList.remove('is-leaving');
   }
 
-  function hideResults() {
-    state.searchToken++;
-    window.clearTimeout(state.timer);
+  function finishHide() {
+    cancelHide();
     if (state.results) state.results.hidden = true;
     clearResults();
     updateMore('');
   }
 
-  function showResults(resultsData, query) {
+  function clearResults() {
+    if (state.core) state.core.clearList(state.list);
+    else if (state.list) state.list.textContent = '';
+    setStatus('');
+    hideMore();
+  }
+
+  function hideResults(immediate) {
+    state.searchToken++;
+    window.clearTimeout(state.timer);
+    cancelHide();
+
+    var results = state.results;
+    if (!results) return;
+
+    var reduced = !!(state.core && state.core.prefersReducedMotion && state.core.prefersReducedMotion());
+    if (immediate || results.hidden || reduced) {
+      finishHide();
+      return;
+    }
+
+    // 结果区整体淡出时由容器统一负责，卡片不再单独播放退场
+    if (state.core) state.core.cancelLeave(state.list);
+    var token = state.searchToken;
+    results.classList.add('is-leaving');
+    state.hideTimer = window.setTimeout(function () {
+      state.hideTimer = null;
+      if (token !== state.searchToken) return;
+      finishHide();
+    }, 140);
+  }
+
+  function showResults(data, query) {
     var results = state.results;
     var list = state.list;
     if (!results || !list) return;
 
+    cancelHide();
     results.hidden = false;
-    list.textContent = '';
+    state.core.clearList(list);
     setStatus('');
     hideMore();
 
-    if (!resultsData.length) {
+    var items = data && Array.isArray(data.items) ? data.items : [];
+    if (!items.length || !data.total) {
       setStatus('没有找到相关内容');
       return;
     }
 
-    var limit = Math.min(resultsData.length, 5);
+    var terms = state.core.splitTerms(query);
+    var limit = Math.min(items.length, 5);
     for (var i = 0; i < limit; i++) {
-      list.appendChild(state.core.createCard(resultsData[i], i));
+      list.appendChild(state.core.createCard(items[i], i, terms));
     }
     if (state.moreWrap) state.moreWrap.hidden = false;
     updateMore(query);
@@ -139,30 +178,45 @@
     if (!overlay || !results || !list) return;
 
     if (!core) {
-      setStatus('搜索组件加载失败');
+      cancelHide();
       results.hidden = false;
+      setStatus('搜索暂时不可用，请稍后再试');
       return;
     }
 
     var token = ++state.searchToken;
+    cancelHide();
     results.hidden = false;
-    list.textContent = '';
     hideMore();
-    setStatus('正在搜索…');
 
-    core.search(query).then(function (resultsData) {
+    // 旧卡片先快速淡出再清空；请求足够快时直接由新结果接管
+    var showLoading = function () {
       if (token !== state.searchToken || overlay.hidden) return;
-      showResults(resultsData, query);
+      setStatus('正在搜索…');
+    };
+    if (list.children.length) {
+      setStatus('');
+      core.leaveList(list, showLoading);
+    } else {
+      core.clearList(list);
+      showLoading();
+    }
+
+    core.search(query, { page: 1, pageSize: 5 }).then(function (data) {
+      if (token !== state.searchToken || overlay.hidden) return;
+      showResults(data, query);
     }).catch(function () {
       if (token !== state.searchToken || overlay.hidden) return;
-      list.textContent = '';
+      core.clearList(list);
       hideMore();
-      setStatus('搜索索引加载失败，请稍后再试');
+      setStatus('搜索失败，请稍后再试');
     });
   }
 
   function scheduleSearch() {
     window.clearTimeout(state.timer);
+    // 作废正在进行的请求与旧动画回调，避免旧结果闪回
+    state.searchToken++;
     var query = state.input ? state.input.value.trim() : '';
     updateMore(query);
 
@@ -171,6 +225,8 @@
       return;
     }
 
+    // 若结果区正因清空输入而淡出，重新输入时先让它恢复显示
+    cancelHide();
     state.timer = window.setTimeout(function () {
       runSearch(query);
     }, DEBOUNCE);
@@ -179,6 +235,7 @@
   function reset() {
     state.searchToken++;
     window.clearTimeout(state.timer);
+    cancelHide();
     var overlay = state.overlay;
     if (!overlay) return;
 
@@ -188,10 +245,6 @@
     if (state.results) state.results.hidden = true;
     clearResults();
     updateMore('');
-  }
-
-  function preload() {
-    if (state.core) state.core.load().catch(function () {});
   }
 
   function open(opts) {
@@ -211,7 +264,6 @@
     if (state.trigger && state.trigger.isConnected) {
       state.trigger.setAttribute('aria-expanded', 'true');
     }
-    preload();
 
     window.requestAnimationFrame(function () {
       if (!overlay.isConnected) return;

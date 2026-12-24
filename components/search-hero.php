@@ -20,7 +20,7 @@ $cover = begonia_cover_pool()[0] ?? '';
     <div class="search-hero-field">
       <div class="search-field">
         <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-        <input class="search-input" type="text" placeholder="搜索文章、动态或标签…" aria-label="搜索" autocomplete="off" data-search-page-input>
+        <input class="search-input" type="text" placeholder="搜索文章、动态或标签…" aria-label="搜索" autocomplete="off" maxlength="100" data-search-page-input>
       </div>
     </div>
   </header>

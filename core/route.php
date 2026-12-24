@@ -83,6 +83,11 @@ function begonia_route_definitions()
             'handler' => 'begonia_api_stats_visit',
         ],
         [
+            'method'  => 'POST',
+            'pattern' => '#^/api/search$#',
+            'handler' => 'begonia_api_search',
+        ],
+        [
             'method'  => 'GET',
             'pattern' => '#^/api/comments$#',
             'handler' => 'begonia_api_comments_list',
@@ -138,6 +143,10 @@ function begonia_route_boot()
     $momentsPage = begonia_route_match_moments_page($path);
     if ($momentsPage !== null) {
         begonia_route_render_moments_page($momentsPage);
+    }
+
+    if (begonia_route_match_search_fallback($path)) {
+        begonia_route_render_search_page();
     }
 }
 
@@ -377,6 +386,47 @@ function begonia_route_render_moments_page($page)
         public function render(): void
         {
             require BEGONIA_DIR . '/page-moments.php';
+        }
+    };
+    $view->render();
+    exit;
+}
+
+/**
+ * 没有可用的搜索独立页时，匹配默认搜索页路径 /search 与 /search/（可带站点子目录）
+ */
+function begonia_route_match_search_fallback($path)
+{
+    if (!function_exists('begonia_query_search_page_row')) {
+        return false;
+    }
+    if (begonia_query_search_page_row() !== null) {
+        return false;
+    }
+    $normalized = begonia_route_normalize_match_path($path);
+    $targets = ['/search'];
+    if (function_exists('begonia_route_url')) {
+        $targets[] = begonia_route_normalize_match_path(begonia_route_url('/search'));
+    }
+    return in_array($normalized, $targets, true);
+}
+
+/**
+ * 渲染默认搜索页（无搜索独立页时的回退，复用 page-search.php）
+ */
+function begonia_route_render_search_page()
+{
+    $view = new class {
+        public int $cid = 0;
+        public string $slug = '';
+
+        public function header(?string $rule = null): void
+        {
+        }
+
+        public function render(): void
+        {
+            require BEGONIA_DIR . '/page-search.php';
         }
     };
     $view->render();

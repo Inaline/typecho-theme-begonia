@@ -239,6 +239,84 @@ function begonia_query_moments_page_path($page = 1)
 }
 
 /**
+ * 所有已发布的「搜索页」模板独立页面（按创建顺序 cid 升序）
+ *
+ * @return array<int, array<string, mixed>>
+ */
+function begonia_query_search_page_candidates()
+{
+    static $rows = null;
+    if ($rows !== null) {
+        return $rows;
+    }
+    $rows = [];
+    try {
+        $db = begonia_db();
+        $rows = $db->fetchAll($db->select()->from('table.contents')
+            ->where('table.contents.type = ?', 'page')
+            ->where('table.contents.status = ?', 'publish')
+            ->where('table.contents.template = ?', 'page-search.php')
+            ->order('table.contents.cid', \Typecho\Db::SORT_ASC));
+    } catch (\Throwable $e) {
+        $rows = [];
+    }
+    return $rows;
+}
+
+/**
+ * 当前生效的搜索页（模板 page-search.php）对应的独立页面行
+ *
+ * 优先取后台「功能设置 → 搜索」指定的页面（search.page_cid）；
+ * 未指定、页面已删除 / 未发布 / 不再是搜索页时，回退到最早创建的搜索页。
+ * 仍没有搜索页时返回 null（前端路由会提供默认 /search 搜索页）。
+ *
+ * @return array|null
+ */
+function begonia_query_search_page_row()
+{
+    static $row = false;
+    if ($row !== false) {
+        return $row;
+    }
+    $rows = begonia_query_search_page_candidates();
+    if (!$rows) {
+        $row = null;
+        return $row;
+    }
+    $selectedCid = (int)begonia_config('search.page_cid', 0);
+    if ($selectedCid > 0) {
+        foreach ($rows as $candidate) {
+            if ((int)($candidate['cid'] ?? 0) === $selectedCid) {
+                $row = $candidate;
+                return $row;
+            }
+        }
+    }
+    $row = $rows[0];
+    return $row;
+}
+
+/**
+ * 搜索页的站内路径（跟随当前「独立页面链接」样式；找不到搜索页时回退 /search/）
+ */
+function begonia_query_search_page_path()
+{
+    $row = begonia_query_search_page_row();
+    if ($row) {
+        try {
+            $path = \Typecho\Router::url('page', begonia_query_page_router_params($row));
+            if (is_string($path) && $path !== '' && $path !== '#') {
+                $path = '/' . trim($path, '/');
+                return $path === '/' ? '/search/' : $path;
+            }
+        } catch (\Throwable $e) {
+            // 回退默认路径
+        }
+    }
+    return '/search/';
+}
+
+/**
  * 从 Typecho 当前 Archive 对象读取正在访问的独立页面
  */
 function begonia_query_current_page($archive)

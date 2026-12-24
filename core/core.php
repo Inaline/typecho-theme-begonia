@@ -43,6 +43,7 @@ require_once BEGONIA_CORE_DIR . '/avatar.php';
 require_once BEGONIA_CORE_DIR . '/query/base.php';
 require_once BEGONIA_CORE_DIR . '/query/normalize.php';
 require_once BEGONIA_CORE_DIR . '/query/posts.php';
+require_once BEGONIA_CORE_DIR . '/query/search.php';
 require_once BEGONIA_CORE_DIR . '/query/pages.php';
 require_once BEGONIA_CORE_DIR . '/query/comments.php';
 require_once BEGONIA_CORE_DIR . '/comment.php';
@@ -70,6 +71,7 @@ require_once BEGONIA_CORE_DIR . '/admin.php';
 require_once BEGONIA_CORE_DIR . '/route.php';
 require_once BEGONIA_CORE_DIR . '/error.php';
 require_once BEGONIA_CORE_DIR . '/api/stats.php';
+require_once BEGONIA_CORE_DIR . '/api/search.php';
 require_once BEGONIA_CORE_DIR . '/api/comments.php';
 require_once BEGONIA_CORE_DIR . '/api/debug.php';
 

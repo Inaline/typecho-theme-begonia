@@ -43,7 +43,7 @@ function begonia_robots_custom()
 /**
  * 生成最终 Robots.txt 内容
  *
- * 预设按当前 Sitemap 完整地址自动生成；自定义内容支持 {sitemap} 占位符。
+ * 预设按当前 Sitemap 完整地址与搜索页实际地址自动生成；自定义内容支持 {sitemap} 占位符。
  */
 function begonia_robots_content()
 {
@@ -60,7 +60,13 @@ function begonia_robots_content()
     } elseif ($mode === 'custom') {
         // 已在上方计算
     } else {
-        $content = "User-agent: *\nAllow: /\nDisallow: /search/\n\nSitemap: " . $sitemapUrl;
+        $searchPath = function_exists('begonia_query_search_page_path')
+            ? trim((string)begonia_query_search_page_path())
+            : '/search/';
+        if ($searchPath === '') {
+            $searchPath = '/search/';
+        }
+        $content = "User-agent: *\nAllow: /\nDisallow: " . $searchPath . "\n\nSitemap: " . $sitemapUrl;
     }
     $content = rtrim((string)$content, "\r\n");
     return $content === '' ? '' : $content . "\n";
