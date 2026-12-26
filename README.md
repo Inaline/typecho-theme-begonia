@@ -193,8 +193,7 @@ begonia/
 ├── admin/         后台设置页与编辑器增强脚本
 ├── library/       第三方 PHP 库（highlight.php、phactorial）
 ├── assets/        样式、脚本、字体与图片
-├── docs/          文档与截图
-└── DESIGN.md      设计与迁移说明
+└── docs/          文档与截图
 ```
 
 ## 开源协议与致谢

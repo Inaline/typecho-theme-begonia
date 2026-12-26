@@ -193,8 +193,7 @@ begonia/
 ├── admin/         Admin settings pages and editor enhancement scripts
 ├── library/       Third-party PHP libraries (highlight.php, phactorial)
 ├── assets/        Styles, scripts, fonts and images
-├── docs/          Documentation and screenshots
-└── DESIGN.md      Design and migration notes (Chinese)
+└── docs/          Documentation and screenshots
 ```
 
 ## License & credits
