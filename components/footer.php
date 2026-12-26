@@ -35,23 +35,6 @@ if (!empty($f['stats'])) {
 <footer class="<?php echo $footerClass; ?>"<?php if ($coverURLs): ?> data-footer-covers="<?php echo begonia_attr(implode(' ', $coverURLs)); ?>"<?php endif; ?>>
   <div class="container">
 
-<?php
-$filings = [];
-foreach (($f['filings'] ?? []) as $item) {
-    if (!empty($item['text'])) {
-        $filings[] = $item;
-    }
-}
-if ($filings):
-?>
-    <p class="footer-line">
-<?php foreach ($filings as $i => $item): ?>
-<?php if ($i): ?><span class="footer-sep">|</span><?php endif; ?>
-<?php begonia_component('footer-link.php', ['text' => $item['text'], 'url' => $item['url'] ?? '']); ?>
-<?php endforeach; ?>
-    </p>
-<?php endif; ?>
-
 <?php if (!empty($f['powered_by'])): ?>
     <p class="footer-line">
       Powered by <a class="footer-link" href="https://typecho.org/" target="_blank" rel="noopener">Typecho</a>
@@ -111,9 +94,6 @@ if (trim($footerLinksHtml) !== '') {
 $copyrightStartYear = 0;
 if ($siteStart > 0) {
     $copyrightStartYear = (int)begonia_timestamp_datetime($siteStart)->format('Y');
-}
-if ($copyrightStartYear <= 0 && !empty($f['copyright_since'])) {
-    $copyrightStartYear = (int)$f['copyright_since'];
 }
 $copyrightYear = ($copyrightStartYear > 0 && $copyrightStartYear < $year)
     ? $copyrightStartYear . '-' . $year

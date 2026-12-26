@@ -4,7 +4,13 @@
 // ≤768px：桌面中部导航隐藏，Logo 左侧出现菜单按钮；抽屉从左侧滑出，
 // 内容为博主信息 +「页面 / 分类」选项卡。抽屉只在移动端出现，
 // 桌面端整棵 DOM 树 display: none，不影响原有三栏 Header。
+//
+// Begonia 扩展：抽屉博主卡底部的分隔线改用 Markdown 雪花虚线
+// （_markdown.scss 的 md-divider 同款，静态 CSS 由伪元素绘制）。
 // ---------------------------------------------------------------------------
+
+// 复用 Markdown 的分割线样式（md-divider 定义在 _markdown.scss）
+@use 'markdown' as *;
 
 // 菜单按钮：复用 .action-btn 的尺寸 / 悬停；桌面不显示
 .menu-toggle {
@@ -123,15 +129,46 @@ body.is-menu-open {
   scrollbar-width: thin;
 }
 
-// 抽屉里的博主卡不再是"卡片"：去掉白底 / 阴影 / 圆角，只留一条底部分隔线，
-// 与桌面侧栏的内容保持一致，位置从卡片变成抽屉头部
+// 抽屉里的博主卡不再是"卡片"：去掉白底 / 阴影 / 圆角，只留底部的
+// Markdown 雪花虚线（同 _markdown.scss 的 md-divider），与桌面侧栏的
+// 内容保持一致，位置从卡片变成抽屉头部
 .mobile-menu .sidebar-profile {
+  position: relative;
   min-height: 0;
   padding: 0 0 var(--space-5);
   background: transparent;
-  border-bottom: 1px solid var(--color-border);
   border-radius: 0;
   box-shadow: none;
+
+  // 2px 虚线本体（md-divider 的 border-top）
+  &::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 0;
+    border-top: 2px dashed var(--color-hr-line);
+  }
+
+  // 雪花图标压在虚线上，悬停时从左滑到右
+  &::before {
+    content: "\f2dc";
+    position: absolute;
+    bottom: -10px;
+    left: 5%;
+    z-index: 1;
+    color: var(--color-primary);
+    font-family: "Font Awesome 6 Free";
+    font-weight: 900;
+    font-size: 20px;
+    line-height: 1;
+    transition: left 1s ease-in-out;
+  }
+
+  &:hover::before {
+    left: calc(95% - 20px);
+  }
 }
 
 // 抽屉在 320px 宽的屏幕上内容区只有约 220px：六个图标（232px）放不下时换行，
@@ -337,6 +374,11 @@ body.is-menu-open {
   .mobile-menu-link,
   .mobile-menu-caret,
   .mobile-menu-tree-body {
+    transition: none;
+  }
+
+  // 雪花图标不再随悬停横向移动
+  .mobile-menu .sidebar-profile::before {
     transition: none;
   }
 }

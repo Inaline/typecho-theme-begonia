@@ -321,7 +321,7 @@ function begonia_error_render_page($status, $code, $message, $debug = null, arra
         // 与 404.php 一致的左图右文卡片
         $artHtml = '
     <div class="not-found-art" aria-hidden="true">
-      <img src="https://inaline.net/images/404.svg" alt="" width="1024" height="1024" decoding="async">
+      <img src="' . begonia_attr(begonia_asset('images/404.svg')) . '" alt="" width="1024" height="1024" decoding="async">
     </div>';
         $cardAttrs = '';
         $textAttrs = '';

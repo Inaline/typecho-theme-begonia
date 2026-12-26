@@ -95,13 +95,16 @@
     /* ---------- 标题栏 Logo 类型切换 ---------- */
 
     var logoTypeSelect = root.querySelector('[data-begonia-logo-type]');
-    var logoImageField = root.querySelector('[data-begonia-logo-image]');
+    var logoImageFields = root.querySelectorAll('[data-begonia-logo-image]');
 
     function syncLogoFields() {
-        if (!logoTypeSelect || !logoImageField) {
+        if (!logoTypeSelect || !logoImageFields.length) {
             return;
         }
-        logoImageField.hidden = logoTypeSelect.value !== 'image';
+        var hidden = logoTypeSelect.value !== 'image';
+        for (var i = 0; i < logoImageFields.length; i++) {
+            logoImageFields[i].hidden = hidden;
+        }
     }
 
     if (logoTypeSelect) {

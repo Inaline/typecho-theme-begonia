@@ -147,7 +147,7 @@ function begonia_moments_page_sanitize_url($value)
 /**
  * 把动态页图片地址解析为可直接输出的地址
  *
- * http(s) / 协议相对 / 站内路径保持原样，其余相对路径沿用现网图片地址前缀。
+ * http(s) / 协议相对 / 站内路径保持原样，其余相对路径按站点地址补全。
  *
  * @param string $value
  * @return string
@@ -158,13 +158,13 @@ function begonia_moments_page_image_url($value)
     if ($value === '') {
         return '';
     }
-    if (preg_match('#^(https?:)?//#i', $value)) {
+    if (preg_match('#^(?:https?:)?//#i', $value)) {
         return $value;
     }
     if (strpos($value, '/') === 0) {
         return $value;
     }
-    return 'https://inaline.net/' . ltrim($value, '/');
+    return begonia_absolute_url('/' . ltrim($value, '/'));
 }
 
 /**

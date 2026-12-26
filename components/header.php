@@ -14,7 +14,9 @@ if ($logoText === '') {
     $logoText = (string)($site['title'] ?? '');
 }
 $logoImage = trim((string)($headerCfg['logo_image'] ?? ''));
+$logoImageDark = trim((string)($headerCfg['logo_image_dark'] ?? ''));
 $showLogoImage = $logoType === 'image' && $logoImage !== '';
+$hasDarkLogo = $showLogoImage && $logoImageDark !== '' && $logoImageDark !== $logoImage;
 ?>
 <header class="site-header" id="swup-header">
   <div class="header-inner">
@@ -23,7 +25,7 @@ $showLogoImage = $logoType === 'image' && $logoImage !== '';
       <button type="button" class="action-btn menu-toggle" aria-label="打开菜单" aria-controls="mobile-menu" aria-expanded="false" aria-haspopup="dialog">
         <i class="fa-solid fa-bars" aria-hidden="true"></i>
       </button>
-      <a class="site-logo<?php echo $showLogoImage ? ' site-logo--image' : ''; ?>" href="/"><?php if ($showLogoImage): ?><img class="site-logo-image" src="<?php echo begonia_attr($logoImage); ?>" alt="<?php echo begonia_attr($logoText); ?>" style="display:block;height:2rem;width:auto;"><?php else: ?><?php echo begonia_e($logoText); ?><?php endif; ?></a>
+      <a class="site-logo<?php echo $showLogoImage ? ' site-logo--image' : ''; ?><?php echo $hasDarkLogo ? ' site-logo--has-dark' : ''; ?>" href="/"><?php if ($showLogoImage): ?><img class="site-logo-image site-logo-image--light" src="<?php echo begonia_attr($logoImage); ?>" alt="<?php echo begonia_attr($logoText); ?>"><?php if ($hasDarkLogo): ?><img class="site-logo-image site-logo-image--dark" src="<?php echo begonia_attr($logoImageDark); ?>" alt="<?php echo begonia_attr($logoText); ?>"><?php endif; ?><?php else: ?><?php echo begonia_e($logoText); ?><?php endif; ?></a>
     </div>
 
     <nav class="site-nav" aria-label="主导航">

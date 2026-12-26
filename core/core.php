@@ -7,7 +7,7 @@
 
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 
-define('BEGONIA_VERSION', '0.1.0');
+define('BEGONIA_VERSION', '1.0.0');
 // 记录主题加载时的输出缓冲层级（PHP 可能开启 output_buffering），错误响应时只清理其上的缓冲
 $GLOBALS['__begonia_ob_level'] = ob_get_level();
 define('BEGONIA_DIR', dirname(__DIR__));

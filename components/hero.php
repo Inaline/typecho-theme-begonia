@@ -9,11 +9,12 @@ $hero = begonia_config('hero', []);
 $hitokoto = $hero['hitokoto'] ?? [];
 $avatar = $hero['avatar'] ?? '';
 $author = begonia_config('site.author', '');
-if ($avatar && !preg_match('#^https?://#i', $avatar)) {
-    $avatar = 'https://inaline.net/' . ltrim($avatar, '/');
+if ($avatar && !preg_match('#^(?:https?:)?//#i', $avatar)) {
+    $avatar = begonia_absolute_url('/' . ltrim($avatar, '/'));
 }
+$heroHeight = ($hero['height'] ?? 'fixed') === 'full' ? 'full' : 'fixed';
 ?>
-<section class="hero">
+<section class="hero<?php echo $heroHeight === 'fixed' ? ' hero--fixed' : ''; ?>">
 <?php if ($hero && $hitokoto): ?>
   <div class="hero-stage">
 <?php if ($avatar): ?>

@@ -324,3 +324,41 @@
     transform: none;
   }
 }
+
+/* 标题栏图片 Logo：固定尺寸，按浅色 / 深色背景切换对应图片 */
+.site-logo-image {
+  display: block;
+  height: 2rem;
+  width: auto;
+}
+
+.site-logo-image--dark {
+  display: none;
+}
+
+:root[data-theme="dark"] .site-logo--has-dark .site-logo-image--light,
+body.has-hero .site-header:not(.is-scrolled) .site-logo--has-dark .site-logo-image--light,
+body.has-post-hero .site-header:not(.is-scrolled) .site-logo--has-dark .site-logo-image--light {
+  display: none;
+}
+
+:root[data-theme="dark"] .site-logo--has-dark .site-logo-image--dark,
+body.has-hero .site-header:not(.is-scrolled) .site-logo--has-dark .site-logo-image--dark,
+body.has-post-hero .site-header:not(.is-scrolled) .site-logo--has-dark .site-logo-image--dark {
+  display: block;
+}
+
+/* 首页 Hero 固定高度模式：为下方文章内容留出首屏展示空间 */
+.hero--fixed {
+  height: 640px;
+  max-height: 78vh;
+  max-height: 78svh;
+}
+
+@media (max-width: 768px) {
+  .hero--fixed {
+    height: 480px;
+    max-height: 75vh;
+    max-height: 75svh;
+  }
+}

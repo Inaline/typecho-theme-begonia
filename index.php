@@ -2,9 +2,11 @@
 /**
  * Begonia: a simple yet powerful CardUI theme for Typecho.
  *
+ * GitHub: <a href="https://github.com/Inaline/typecho-theme-begonia" target="_blank" rel="noopener noreferrer">https://github.com/Inaline/typecho-theme-begonia</a>
+ *
  * @package Begonia
  * @author Inaline Studio
- * @version 0.1.0
+ * @version 1.0.0
  * @license MIT
  * @link https://inaline.net
  */

@@ -61,8 +61,14 @@ function begonia_theme_config_schema()
                 'header_logo_image' => [
                     'type'        => 'text',
                     'config'      => 'header.logo_image',
-                    'label'       => '标题栏图片',
-                    'description' => '标题栏显示图片时填写图片链接。',
+                    'label'       => '标题栏图片（浅色背景）',
+                    'description' => '浅色界面和普通页面顶部使用的图片链接。',
+                ],
+                'header_logo_image_dark' => [
+                    'type'        => 'text',
+                    'config'      => 'header.logo_image_dark',
+                    'label'       => '标题栏图片（深色背景）',
+                    'description' => '深色界面和首页顶部背景图上使用的图片链接，一般使用白色文字的版本；留空时使用上面的图片。',
                 ],
                 'header_menu' => [
                     'type'        => 'menu',
@@ -100,6 +106,16 @@ function begonia_theme_config_schema()
                     'config'      => 'hero.initial_cover',
                     'label'       => '初始封面',
                     'description' => '留空时随机显示一张封面，也可以填写某张封面的链接。',
+                ],
+                'hero_height' => [
+                    'type'        => 'select',
+                    'config'      => 'hero.height',
+                    'label'       => '首页顶部高度',
+                    'description' => '选择首页顶部区域占满整个屏幕，还是使用固定高度；固定高度能让下方的文章内容在同一屏内显示出来。',
+                    'options'     => [
+                        'full'  => '全屏',
+                        'fixed' => '固定高度',
+                    ],
                 ],
             ],
         ],

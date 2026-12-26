@@ -117,16 +117,16 @@ function begonia_query_collect_posts(array $args = [])
 }
 
 /**
- * 解析每页条数参数（默认取 Typecho pageSize 设置，其次主题分页配置）
+ * 解析每页条数参数（优先主题分页设置，其次 Typecho pageSize 设置）
  */
 function begonia_query_page_size(array $args = [])
 {
     $pageSize = isset($args['page_size']) ? (int)$args['page_size'] : 0;
     if ($pageSize <= 0) {
-        $pageSize = (int)begonia_option('pageSize', 0);
+        $pageSize = (int)begonia_config('pagination.page_size', 0);
     }
     if ($pageSize <= 0) {
-        $pageSize = (int)begonia_config('pagination.page_size', 10);
+        $pageSize = (int)begonia_option('pageSize', 0);
     }
     if ($pageSize <= 0) {
         $pageSize = 10;
@@ -161,7 +161,7 @@ function begonia_query_paginate_items(array $items, array $args = [])
  *
  * 参数：
  *   page           当前页（默认 1）
- *   page_size      每页条数（默认取 Typecho pageSize 设置）
+ *   page_size      每页条数（默认取主题分页设置）
  *   category       分类 slug 或名称
  *   tag            标签 slug 或名称
  *   search         关键词

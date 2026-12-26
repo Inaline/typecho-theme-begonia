@@ -12,7 +12,7 @@ begonia_component('page-start.php', ['page' => $page, 'archive' => $this]);
 <div class="container container--wide not-found-page">
   <section class="not-found-card" aria-labelledby="not-found-title">
     <div class="not-found-art" aria-hidden="true">
-      <img src="https://inaline.net/images/404.svg" alt="" width="1024" height="1024" decoding="async">
+      <img src="<?php echo begonia_attr(begonia_asset('images/404.svg')); ?>" alt="" width="1024" height="1024" decoding="async">
     </div>
     <div class="not-found-body">
       <p class="not-found-code" aria-hidden="true">404</p>

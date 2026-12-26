@@ -76,7 +76,7 @@ foreach ($cfg['items'] as $i => $item) {
 
     $image = trim((string)($item['image'] ?? ''));
     if ($image !== '' && !preg_match('#^(https?:)?//#i', $image)) {
-        $image = 'https://inaline.net/' . ltrim($image, '/');
+        $image = begonia_absolute_url('/' . ltrim($image, '/'));
     }
     if ($image === '' && $post) {
         $image = begonia_post_cover($post, $i);

@@ -14,7 +14,38 @@ if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 function begonia_placeholder_fragment($name)
 {
     $file = BEGONIA_CORE_DIR . '/placeholder/' . $name;
-    return is_file($file) ? trim((string)file_get_contents($file)) : '';
+    if (!is_file($file)) {
+        return '';
+    }
+    $html = trim((string)file_get_contents($file));
+    if ($html === '') {
+        return '';
+    }
+    // 占位正文里的旧站远程图片改为主题内置图片
+    $html = str_replace(
+        'https://inaline.net/images/cover/cover1.jpg',
+        begonia_asset('images/backgrounds/background1.webp'),
+        $html
+    );
+    $covers = [
+        begonia_asset('images/links/cover-1.svg'),
+        begonia_asset('images/links/cover-2.svg'),
+        begonia_asset('images/links/cover-3.svg'),
+        begonia_asset('images/links/cover-4.svg'),
+        begonia_asset('images/links/cover-5.svg'),
+        begonia_asset('images/links/cover-6.svg'),
+    ];
+    $index = 0;
+    $html = preg_replace_callback(
+        '#https://inaline\.net/images/links/[A-Za-z0-9._-]+\.jpg#',
+        function () use (&$index, $covers) {
+            $cover = $covers[$index % count($covers)];
+            $index++;
+            return $cover;
+        },
+        $html
+    );
+    return $html;
 }
 
 /**
@@ -38,8 +69,8 @@ function begonia_placeholder_posts()
             'lastmod'     => '2026-02-10T05:20:00+08:00',
             'lastmod_iso' => '2026-02-10',
             'url'         => '/posts/markdown-showcase/',
-            'permalink'   => 'https://inaline.net/posts/markdown-showcase/',
-            'cover'       => 'https://inaline.net/images/cover/cover1.jpg',
+            'permalink'   => 'https://example.com/posts/markdown-showcase/',
+            'cover'       => begonia_asset('images/backgrounds/background1.webp'),
             'categories'  => ['技术'],
             'tags'        => ['演示', '排版', '主题'],
             'pinned'      => false,
@@ -76,7 +107,7 @@ function begonia_placeholder_posts()
             'lastmod'     => '2026-02-10T05:20:00+08:00',
             'lastmod_iso' => '2026-02-10',
             'url'         => '/posts/shop-opening/',
-            'permalink'   => 'https://inaline.net/posts/shop-opening/',
+            'permalink'   => 'https://example.com/posts/shop-opening/',
             'cover'       => '',
             'categories'  => ['日常'],
             'tags'        => ['随笔', 'Hugo'],
@@ -353,7 +384,7 @@ function begonia_page_page_hero($post = null)
         'title'        => '关于',
         'summary'      => '',
         'url'          => '/about/',
-        'permalink'    => 'https://inaline.net/about/',
+        'permalink'    => 'https://example.com/about/',
         'cover'        => '',
         'date'         => '2026-10-03T21:00:00+08:00',
         'date_iso'     => '2026-10-03',
@@ -449,7 +480,7 @@ function begonia_page_page_plain($post = null)
     $post = [
         'title'        => '友链',
         'url'          => '/links/',
-        'permalink'    => 'https://inaline.net/links/',
+        'permalink'    => 'https://example.com/links/',
         'cover'        => '',
         'date'         => '2026-10-04T00:00:00+08:00',
         'lastmod'      => '2026-12-05T16:43:00+08:00',
@@ -521,7 +552,7 @@ function begonia_page_page_default()
     $post = [
         'title'        => '示例页面',
         'url'          => '/sample-page/',
-        'permalink'    => 'https://inaline.net/sample-page/',
+        'permalink'    => 'https://example.com/sample-page/',
         'date'         => '2026-01-01T00:00:00+08:00',
         'date_iso'     => '2026-01-01',
         'date_text'    => '2026年1月1日',

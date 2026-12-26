@@ -197,7 +197,7 @@ function begonia_cover_pool()
 {
     $covers = begonia_config('hero.covers', []);
     if (!is_array($covers) || !$covers) {
-        $covers = ['https://inaline.net/images/cover/cover1.jpg'];
+        $covers = [begonia_asset('images/backgrounds/background1.webp')];
     }
     return array_values($covers);
 }
@@ -227,9 +227,8 @@ function begonia_author_avatar()
     if (!$avatar) {
         $avatar = begonia_config('hero.avatar', '');
     }
-    if ($avatar && !preg_match('#^https?://#i', $avatar)) {
-        // 阶段一不落本地图片；相对路径统一指向现网
-        $avatar = 'https://inaline.net/' . ltrim($avatar, '/');
+    if ($avatar && !preg_match('#^(?:https?:)?//#i', $avatar)) {
+        $avatar = begonia_absolute_url('/' . ltrim($avatar, '/'));
     }
     return $avatar;
 }

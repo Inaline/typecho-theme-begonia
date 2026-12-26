@@ -86,8 +86,10 @@ $carouselPosts = begonia_theme_carousel_posts();
     }
     $type = $field['type'];
 ?>
-<?php $logoImageHidden = $key === 'header_logo_image' && (string)($values['header_logo_type'] ?? 'text') !== 'image'; ?>
-                            <ul class="typecho-option" id="typecho-option-item-<?php echo begonia_attr($key); ?>"<?php echo $key === 'header_logo_image' ? ' data-begonia-logo-image' . ($logoImageHidden ? ' hidden' : '') : ''; ?>>
+<?php $logoImageFieldKeys = ['header_logo_image', 'header_logo_image_dark']; ?>
+<?php $isLogoImageField = in_array($key, $logoImageFieldKeys, true); ?>
+<?php $logoImageHidden = $isLogoImageField && (string)($values['header_logo_type'] ?? 'text') !== 'image'; ?>
+                            <ul class="typecho-option" id="typecho-option-item-<?php echo begonia_attr($key); ?>"<?php echo $isLogoImageField ? ' data-begonia-logo-image' . ($logoImageHidden ? ' hidden' : '') : ''; ?>>
                                 <li>
 <?php if ($type === 'toggle'): ?>
                                     <label class="typecho-label"><?php echo begonia_e($field['label']); ?></label>

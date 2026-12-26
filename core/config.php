@@ -15,15 +15,15 @@ if ($siteTitle === '') {
 }
 $siteDescription = begonia_option('description', '');
 $siteKeywords = begonia_option('keywords', '');
-$siteUrl = begonia_option('siteUrl', 'https://inaline.net/');
-$siteUrl = $siteUrl !== '' ? rtrim($siteUrl, '/') . '/' : 'https://inaline.net/';
+$siteUrl = trim((string)begonia_option('siteUrl', ''));
+$siteUrl = $siteUrl !== '' ? rtrim($siteUrl, '/') . '/' : '/';
 
 $config = [
     'site' => [
         'title'       => $siteTitle,
         'description' => $siteDescription,
         'keywords'    => $siteKeywords,
-        'author'      => 'Inaline',
+        'author'      => 'Begonia',
         'lang'        => 'zh-cn',
         'locale'      => 'zh_CN',
         'timezone'    => 'Asia/Shanghai',
@@ -36,9 +36,10 @@ $config = [
     ],
 
     'header' => [
-        'logo_type'  => 'text',
-        'logo_text'  => $siteTitle,
-        'logo_image' => '',
+        'logo_type'       => 'text',
+        'logo_text'       => $siteTitle,
+        'logo_image'      => '',
+        'logo_image_dark' => '',
     ],
 
     'article_meta' => [
@@ -72,63 +73,16 @@ $config = [
         ],
     ],
 
-    // 评论区已切换为 Typecho 原生评论；此段保留表情等配置供后续功能参考，不再加载 Waline 脚本
-    'waline' => [
-        'enable'        => false,
-        'server'        => 'https://waline.inaline.net',
-        'page_size'     => 10,
-        'avatar_prefix' => 'https://weavatar.com/avatar/',
-        'avatar_params' => '?d=monsterid',
-        'emoji'         => [
-            ['preset' => 'qq', 'name' => 'QQ'],
-            ['preset' => 'bilibili', 'name' => 'Bilibili'],
-            [
-                'name'  => '颜文字',
-                'type'  => 'text',
-                'items' => [
-                    '(๑•̀ㅂ•́)و✧',
-                    '(*/ω＼*)',
-                    '(´▽｀)ʃ♡ƪ',
-                    '(￣▽￣)~*',
-                    '(╯°□°）╯︵ ┻━┻',
-                    '┬─┬ ノ( ゜-゜ノ)',
-                    '(・ω・)ノ',
-                    '✧(≖ ◡ ≖✿)',
-                    '(。・ω・。)',
-                    '(๑•́ ₃ •̀๑)',
-                    '( ´ ▽ ｀ )ﾉ',
-                    '(づ｡◕‿‿◕｡)づ',
-                    'ヽ(•‿•)ノ',
-                    '(≧∇≦)ﾉ',
-                    '(｡•́︿•̀｡)',
-                    '(๑•́ ∀ •̀๑)',
-                    'ヽ(￣ω￣(￣ω￣〃)ゝ',
-                    '(´･ω･｀)',
-                    '( ˘ω˘ )',
-                    '（￣へ￣）',
-                    '(๑¯ω¯๑)',
-                    '( •̀ ω •́ )✧',
-                    '(´,,•ω•,,)♡',
-                    '(＠_＠;)',
-                    '(°ー°〃)',
-                    '(ー_ー)!!',
-                    '( ﾟДﾟ)',
-                    '(゜-゜)',
-                    '(；ω；)',
-                    '(•̀ᴗ•́)و',
-                ],
-            ],
-        ],
-    ],
-
     'hero' => [
         'covers' => [
-            'https://inaline.net/images/cover/cover1.jpg',
-            'https://inaline.net/images/cover/cover2.jpg',
-            'https://inaline.net/images/cover/cover3.jpg',
+            begonia_asset('images/backgrounds/background1.webp'),
+            begonia_asset('images/backgrounds/background2.jpeg'),
+            begonia_asset('images/backgrounds/background3.jpeg'),
         ],
         'initial_cover' => 'random',
-        'avatar'        => 'https://inaline.net/images/avatar.jpg',
+        // 首页 Hero 高度：full 全屏 / fixed 固定高度（首屏可露出下方文章内容）
+        'height'        => 'fixed',
+        'avatar'        => begonia_asset('images/avatar.png'),
         'hitokoto'      => [
             '我希望成为的幸福，仅仅为此我会在你身边。',
             '愿你的道路漫长，充满奇迹，充满发现。',
@@ -137,7 +91,7 @@ $config = [
     ],
 
     'moments' => [
-        'cover'        => 'https://inaline.net/images/cover/cover1.jpg',
+        'cover'        => begonia_asset('images/backgrounds/background1.webp'),
         'bio'          => '此情可待成追忆，只是当时已惘然',
         'link_pattern' => '/moments/{cid}.html',
     ],
@@ -179,17 +133,12 @@ $config = [
     ],
 
     'footer' => [
-        'filings' => [
-            ['text' => '', 'url' => 'https://beian.miit.gov.cn/'],
-            ['text' => '', 'url' => ''],
-        ],
         'powered_by'      => true,
         'stats'           => true,
         // 建站时间；留空时使用网站搭建时间（最早用户 / 最早发布内容）
         'since'           => '',
         // 页脚「RSS | Sitemap」之后的自定义链接（固定链接由 permalink.rss_url / sitemap_url 生成）
         'links'           => [],
-        'copyright_since' => 2026,
         'copyright'       => 'Copyright {year} {site}. All Rights Reserved.',
     ],
 
@@ -210,9 +159,9 @@ $config = [
             'avatar' => '',
             'name'   => '',
             'socials' => [
-                ['name' => 'github', 'url' => 'https://github.com/inaline'],
-                ['name' => 'rss', 'url' => '/index.xml'],
-                ['name' => 'email', 'url' => 'mailto:inaline@example.com'],
+                ['name' => 'github', 'url' => 'https://github.com/'],
+                ['name' => 'rss', 'url' => '/feed/'],
+                ['name' => 'email', 'url' => 'mailto:name@example.com'],
                 ['name' => 'wechat', 'url' => 'https://example.com/wechat'],
                 ['name' => 'qq', 'url' => 'https://example.com/qq'],
             ],
@@ -246,43 +195,6 @@ $config = [
             'url'      => '/',
             'icon'     => 'fa-solid fa-house',
             'children' => [],
-        ],
-        [
-            'name'     => '动态',
-            'url'      => '/moments/',
-            'icon'     => 'fa-solid fa-comment-dots',
-            'children' => [],
-        ],
-        [
-            'name'     => '友链',
-            'url'      => '/links/',
-            'icon'     => 'fa-solid fa-link',
-            'children' => [],
-        ],
-        [
-            'name'     => '关于',
-            'url'      => '/about/',
-            'icon'     => 'fa-solid fa-circle-info',
-            'children' => [],
-        ],
-        [
-            'name'     => '更多',
-            'url'      => '',
-            'icon'     => 'fa-solid fa-ellipsis',
-            'children' => [
-                [
-                    'name'     => '归档',
-                    'url'      => '/archives/',
-                    'icon'     => 'fa-solid fa-box-archive',
-                    'children' => [],
-                ],
-                [
-                    'name'     => '标签',
-                    'url'      => '/tags/',
-                    'icon'     => 'fa-solid fa-tag',
-                    'children' => [],
-                ],
-            ],
         ],
     ],
 
