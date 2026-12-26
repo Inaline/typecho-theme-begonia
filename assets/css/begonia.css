@@ -271,3 +271,56 @@
 .moment-comment-role {
   margin: 0 2px 0 6px;
 }
+
+/* 友链卡片：RSS 订阅入口（卡片右上角悬浮按钮，覆写 .markdown a 的字色 / 下划线 / 外链图标） */
+.markdown .friend-links > li {
+  position: relative;
+}
+
+.markdown a.friend-card-rss {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, .55);
+  color: #fff;
+  font-size: .75rem;
+  line-height: 1;
+  text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease),
+              color var(--duration-fast) var(--ease),
+              transform var(--duration-base) var(--ease);
+}
+
+.markdown a.friend-card-rss::before,
+.markdown a.friend-card-rss::after {
+  display: none;
+}
+
+.markdown a.friend-card-rss:hover,
+.markdown a.friend-card-rss:focus-visible {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+/* 与卡片悬停上移保持同步 */
+.markdown a.friend-card:hover ~ .friend-card-rss {
+  transform: translateY(-2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .markdown a.friend-card-rss {
+    transition: none;
+  }
+
+  .markdown a.friend-card:hover ~ .friend-card-rss {
+    transform: none;
+  }
+}

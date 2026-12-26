@@ -25,8 +25,8 @@
 
 /* 主题设置：关于 */
 .begonia-about{background:#FFF;border:1px solid #E9E9E6;border-radius:2px;padding:20px 22px}
-.begonia-about-header{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px}
-.begonia-about-name{font-size:1.35rem;font-weight:700;color:#333}
+.begonia-about-header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.begonia-about-logo{display:block;height:36px;width:auto;max-width:100%}
 .begonia-about-version{font-size:.85em;color:#888}
 .begonia-about-desc{margin:0 0 16px;color:#777}
 .begonia-about-list{list-style:none;margin:0;padding:0;border-top:1px solid #F0F0ED}
@@ -109,6 +109,7 @@ form.typecho-post-area .description{margin-top:.35em}
 .begonia-is-hidden{display:none!important}
 #custom-field li.field:has(input[name="fields[moment]"]){display:none}
 #custom-field li.field:has(input[name="fields[moments]"]){display:none}
+#custom-field li.field:has(input[name="fields[friends]"]){display:none}
 .typecho-post-area .begonia-moment-title{margin:0 0 .5em;padding:7px 0;font-size:1.17em;font-weight:bold;line-height:1.5;color:#333;word-break:break-word}
 .typecho-post-area .begonia-moment-permalink{margin-top:-0.5em;color:#AAA;font-size:.92857em;word-break:break-word}
 .begonia-moment-panel{margin:1em 0;padding:12px 15px;background:#FFF;border:1px solid #E9E9E6;border-radius:2px}
@@ -143,6 +144,16 @@ form.typecho-post-area .description{margin-top:.35em}
 form.typecho-post-area.begonia-page-moments-mode p:has(#text),
 form.typecho-post-area.begonia-page-moments-mode .editor,
 form.typecho-post-area.begonia-page-moments-mode #wmd-preview{display:none!important}
+
+/* 独立页面编辑：友链页（page-plain.php）设置 */
+.begonia-page-friends-panel{margin:1em 0;padding:16px 18px;background:#FFF;border:1px solid #E9E9E6;border-radius:2px}
+.begonia-page-friends-panel[hidden]{display:none!important}
+.begonia-page-friends-panel > h3{margin:0 0 .8em;padding-bottom:.5em;border-bottom:1px solid #E9E9E6;color:#467B96;font-size:1.05rem}
+.begonia-page-friends-panel .description{margin:0 0 10px;color:#999;font-size:.92857em}
+.begonia-page-friends-panel .description code{padding:1px 5px;border-radius:2px;background:#F3F3F0;color:#467B96;font-size:.95em}
+.begonia-page-friends-insert{margin:0 0 12px}
+.begonia-page-friends-panel .begonia-menu-editor{margin-top:0}
+.begonia-page-friends-panel .begonia-menu-empty{margin-bottom:10px}
 
 /* 移动端：左侧栏改为顶部横向可滚动栏 */
 @media (max-width: 767px) {

@@ -338,8 +338,12 @@ function begonia_admin_header($header, $unused = null)
 
     if ($canEditPage) {
         $config = [
-            'template' => 'page-moments.php',
-            'defaults' => begonia_moments_page_default_config(),
+            'template'          => 'page-moments.php',
+            'plainTemplate'     => 'page-plain.php',
+            'friendPlaceholder' => function_exists('begonia_friend_links_placeholder')
+                ? begonia_friend_links_placeholder()
+                : '{{links}}',
+            'defaults'          => begonia_moments_page_default_config(),
         ];
         $json = json_encode(
             $config,

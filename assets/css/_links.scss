@@ -1,6 +1,9 @@
 // ---------------------------------------------------------------------------
 // 友链站点卡片（DESIGN.md §10）
 //
+// Begonia 扩展：站名下方显示域名（.friend-card-title / .friend-card-domain，
+// 由 core/friend-links.php 渲染；其余卡片规则与 Hugo 源主题保持一致）。
+//
 // 由 shortcodes/friend-links.html 输出，铺在自定义 plain 页的正文卡里。
 // 卡片层级靠 1px 描边区分，不叠阴影——外层正文卡（_custom.scss）已经有
 // --shadow-sm，内层再叠阴影会糊成一片，描边才看得清每张卡自己的边界。
@@ -105,7 +108,7 @@
   font-size: 2rem;
 }
 
-// 卡片下方：白底 + 图标 / 名称 / 简介
+// 卡片下方：白底 + 图标 / 名称（域名）/ 简介
 .friend-card-body {
   display: flex;
   flex: 1;
@@ -119,6 +122,14 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
+}
+
+// Begonia 扩展：站名与域名上下排列（域名由友链地址解析，仅展示主机名）
+.friend-card-title {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
   min-width: 0;
 }
 
@@ -163,6 +174,16 @@
 .markdown a.friend-card:hover .friend-card-name,
 .markdown a.friend-card:focus-visible .friend-card-name {
   color: var(--color-primary);
+}
+
+// Begonia 扩展：站名下方的域名，单行省略
+.friend-card-domain {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: .75rem;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 // 外链箭头：默认藏起，悬停 / 键盘焦点时从右下角轻轻落位

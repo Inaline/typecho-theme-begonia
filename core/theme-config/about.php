@@ -14,7 +14,8 @@ function begonia_about_info()
 {
     return [
         'name'        => 'Begonia',
-        'description' => 'Begonia: a simple yet powerful CardUI theme for Typecho. 一款简洁美观的 Typecho 主题。',
+        'logo'        => 'assets/images/logo/begonia.svg',
+        'description' => 'Begonia: a simple yet powerful CardUI theme for Typecho. 一款简洁却强大、采用卡片式界面的 Typecho 主题。',
         'version'     => defined('BEGONIA_VERSION') ? BEGONIA_VERSION : '',
         'author'      => 'Inaline Studio',
         'homepage'    => 'https://inaline.net',

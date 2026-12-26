@@ -317,6 +317,22 @@ function begonia_query_search_page_path()
 }
 
 /**
+ * 独立页面友链列表（自定义字段 friends 的结构化 JSON）
+ *
+ * @param int $cid
+ * @return array<int, array{name: string, url: string, desc: string, avatar: string, cover: string, rss: string}>
+ */
+function begonia_query_page_friend_links($cid)
+{
+    $cid = (int)$cid;
+    if ($cid <= 0 || !function_exists('begonia_friend_links_normalize')) {
+        return [];
+    }
+    $fieldsMap = begonia_query_fields_map([$cid]);
+    return begonia_friend_links_normalize($fieldsMap[$cid]['friends'] ?? '');
+}
+
+/**
  * 从 Typecho 当前 Archive 对象读取正在访问的独立页面
  */
 function begonia_query_current_page($archive)

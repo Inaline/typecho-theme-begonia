@@ -441,8 +441,11 @@ function begonia_page_page_hero_post(array $post)
     ]);
 }
 
-function begonia_page_page_plain()
+function begonia_page_page_plain($post = null)
 {
+    if (is_array($post)) {
+        return begonia_page_page_plain_post($post);
+    }
     $post = [
         'title'        => '友链',
         'url'          => '/links/',
@@ -462,6 +465,54 @@ function begonia_page_page_plain()
         'menu_active'    => '/links/',
         'comments_enabled' => true,
         'post'           => $post,
+    ]);
+}
+
+/**
+ * 「无顶部大图的自定义页」页面上下文（由真实 Typecho 独立页构造）
+ */
+function begonia_page_page_plain_post(array $post)
+{
+    $title = trim((string)($post['title'] ?? ''));
+    if ($title === '') {
+        $title = '友链';
+    }
+    $descriptionSource = trim((string)($post['seo_description'] ?? ''));
+    if ($descriptionSource === '') {
+        $descriptionSource = trim((string)($post['summary'] ?? ''));
+    }
+    if ($descriptionSource === '') {
+        $descriptionSource = (string)begonia_config('site.description', '');
+    }
+    $keywords = trim((string)($post['seo_keywords'] ?? ''));
+    if ($keywords === '') {
+        $keywords = (string)begonia_config('site.keywords', '');
+    }
+    $author = trim((string)($post['author'] ?? ''));
+    if ($author === '') {
+        $author = (string)begonia_config('site.author', '');
+    }
+    $path = (string)($post['url'] ?? '');
+    if ($path === '') {
+        $path = '/links/';
+    }
+    return begonia_page_base([
+        'route'             => 'page:plain',
+        'title'             => $title,
+        'description'       => begonia_truncate($descriptionSource, 160),
+        'keywords'          => $keywords,
+        'author'            => $author,
+        'section'           => 'custom',
+        'canonical_path'    => $path,
+        'show_footer_cover' => true,
+        'menu_active'       => $path,
+        'comments_enabled'  => true,
+        'allow_comment'     => array_key_exists('allow_comment', $post) ? (bool)$post['allow_comment'] : true,
+        'date_iso'          => (string)($post['date'] ?? ''),
+        'lastmod_iso'       => (string)($post['lastmod'] ?? ''),
+        'tags'              => $post['tags'] ?? [],
+        'post_cid'          => isset($post['cid']) ? (int)$post['cid'] : 0,
+        'post'              => $post,
     ]);
 }
 

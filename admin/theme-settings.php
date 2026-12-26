@@ -48,7 +48,7 @@ $carouselPosts = begonia_theme_carousel_posts();
 <?php $about = begonia_about_info(); ?>
                             <div class="begonia-about">
                                 <div class="begonia-about-header">
-                                    <span class="begonia-about-name"><?php echo begonia_e($about['name']); ?></span>
+                                    <img class="begonia-about-logo" src="<?php echo begonia_attr(begonia_theme_url($about['logo'])); ?>" alt="<?php echo begonia_attr($about['name']); ?>" width="617" height="170">
                                     <span class="begonia-about-version">v<?php echo begonia_e($about['version']); ?></span>
                                 </div>
                                 <p class="begonia-about-desc"><?php echo begonia_e($about['description']); ?></p>

@@ -54,6 +54,7 @@ require_once BEGONIA_CORE_DIR . '/query/stats.php';
 require_once BEGONIA_CORE_DIR . '/query/statistics.php';
 require_once BEGONIA_CORE_DIR . '/placeholder.php';
 require_once BEGONIA_CORE_DIR . '/moment.php';
+require_once BEGONIA_CORE_DIR . '/friend-links.php';
 require_once BEGONIA_CORE_DIR . '/permalink.php';
 require_once BEGONIA_CORE_DIR . '/sitemap.php';
 require_once BEGONIA_CORE_DIR . '/robots.php';

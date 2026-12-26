@@ -18,6 +18,8 @@
  *   seo_description SEO 简介
  *   moments         动态页设置（仅模板为 page-moments.php 时使用，JSON：cover / avatar / name / bio；
  *                   由独立页面编辑页脚本维护，后台表单中隐藏）
+ *   friends         友链页数据（仅模板为 page-plain.php 时使用，JSON 数组：name / url / desc /
+ *                   avatar / cover / rss；由独立页面编辑页脚本维护，后台表单中隐藏）
  */
 
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
@@ -145,6 +147,16 @@ if (!function_exists('themePageFields')) {
             null
         );
         $layout->addItem($moments);
+
+        // 友链页数据：后台不可见，由 admin/page-fields.js 读取回填并序列化
+        $friends = new Hidden(
+            'friends',
+            null,
+            null,
+            '友链页数据',
+            null
+        );
+        $layout->addItem($friends);
 
         $seoKeywords = new Text(
             'seo_keywords',

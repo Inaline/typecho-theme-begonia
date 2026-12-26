@@ -28,7 +28,8 @@ $config = [
         'locale'      => 'zh_CN',
         'timezone'    => 'Asia/Shanghai',
         'base_url'    => $siteUrl,
-        'favicon'     => 'https://inaline.net/images/favicon.12e03f169ce022a2d5a3b524cc16cd8228743436141b71e41b45faaad2d46dda.png',
+        // 默认站点图标：主题 Logo 图标（白底圆角 PNG），后台「主题设置 → 站点信息」可覆盖
+        'favicon'     => begonia_asset('images/favicon.png'),
         'seo'         => [
             'mirror_of' => '',
         ],
