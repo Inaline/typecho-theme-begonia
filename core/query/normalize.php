@@ -40,6 +40,8 @@ function begonia_query_apply_heading_ids($html)
             $attrs = isset($m[2]) ? $m[2] : '';
             $inner = $m[3];
             $title = trim(html_entity_decode(strip_tags($inner), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            // tabs 面板内的标题（短代码带 data-toc-ignore）不进文章目录
+            $ignoreToc = (bool)preg_match('/\bdata-toc-ignore\b/i', $attrs);
 
             $id = '';
             if (preg_match('/\bid\s*=\s*(["\'])(.*?)\1/i', $attrs, $im)) {
@@ -58,11 +60,13 @@ function begonia_query_apply_heading_ids($html)
                 $attrs .= ' id="' . begonia_attr($id) . '"';
             }
             $used[$id] = true;
-            $headings[] = [
-                'level' => $level,
-                'id'    => $id,
-                'title' => $title,
-            ];
+            if (!$ignoreToc) {
+                $headings[] = [
+                    'level' => $level,
+                    'id'    => $id,
+                    'title' => $title,
+                ];
+            }
             return '<h' . $level . $attrs . '>' . $inner . '</h' . $level . '>';
         },
         $html
@@ -119,7 +123,13 @@ function begonia_query_normalize_post(array $row, array $fields, array $relation
         $plainRaw = '';
     } else {
         if ($isMarkdown) {
-            $bodyHtml = \Utils\Markdown::convert($source);
+            $contentType = $postType === 'moment'
+                ? 'moment'
+                : ((($row['type'] ?? 'post') === 'page') ? 'page' : 'post');
+            $bodyHtml = begonia_markdown_render($source, [
+                'cid'          => $cid,
+                'content_type' => $contentType,
+            ]);
         } else {
             $bodyHtml = (new \Utils\AutoP())->parse($source);
         }

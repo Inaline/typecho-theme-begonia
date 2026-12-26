@@ -160,6 +160,10 @@ function begonia_sitemap_child_path_regex()
  */
 function begonia_sitemap_collect_entries()
 {
+    // Sitemap 只需要链接，跳过代码高亮
+    if (function_exists('begonia_highlight_enabled')) {
+        begonia_highlight_enabled(false);
+    }
     $siteUrl = rtrim(begonia_option('siteUrl', begonia_config('site.base_url', '')), '/');
     $entries = [];
     $termModified = [];

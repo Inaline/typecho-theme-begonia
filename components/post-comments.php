@@ -45,7 +45,7 @@ $rememberUrl = $isLoggedIn ? '' : (string)\Typecho\Cookie::get('__typecho_rememb
 $rememberText = (string)\Typecho\Cookie::get('__typecho_remember_text', '');
 $avatarEnabled = !empty($settings['avatar']);
 $formAvatarMail = $isLoggedIn ? (string)$viewer->mail : $rememberMail;
-$formAvatarUrl = begonia_query_gravatar_url($formAvatarMail, 100);
+$formAvatarUrl = begonia_query_gravatar_url($formAvatarMail, 160);
 
 $renderComment = function (array $comment, $isReply = false, $rootId = 0) use (&$renderComment, $threaded, $allowComment) {
     $coid = (int)($comment['coid'] ?? 0);

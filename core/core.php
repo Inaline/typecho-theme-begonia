@@ -39,6 +39,9 @@ if (BEGONIA_DEBUG) {
 unset($begoniaRuntimeConfig, $begoniaRuntimeConfigFile, $loadedConfig, $begoniaMode);
 
 require_once BEGONIA_CORE_DIR . '/helpers.php';
+require_once BEGONIA_CORE_DIR . '/shortcodes.php';
+require_once BEGONIA_CORE_DIR . '/markdown.php';
+require_once BEGONIA_CORE_DIR . '/highlight.php';
 require_once BEGONIA_CORE_DIR . '/avatar.php';
 require_once BEGONIA_CORE_DIR . '/query/base.php';
 require_once BEGONIA_CORE_DIR . '/query/normalize.php';
@@ -78,6 +81,8 @@ require_once BEGONIA_CORE_DIR . '/api/debug.php';
 
 begonia_avatar_boot();
 begonia_comment_meta_boot();
+// 必须在 route_boot 之前：API / 搜索等请求会在 route_boot 里提前输出并退出
+begonia_markdown_boot();
 begonia_admin_boot();
 begonia_error_boot();
 begonia_route_boot();

@@ -973,8 +973,8 @@
 
     if (!state.avatarBase) return '';
     var url = state.avatarBase + md5(normalized);
-    // 显示尺寸 40px，但按 100px 请求，避免高分屏缩放时模糊
-    var query = 's=100';
+    // 显示尺寸 40px，但按 160px 请求，避免高分屏缩放时模糊
+    var query = 's=160';
     if (state.avatarDefault) {
       query += '&d=' + encodeURIComponent(state.avatarDefault);
     }

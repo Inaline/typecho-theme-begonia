@@ -4,6 +4,11 @@
 // 作用域：所有带 .markdown 的内容容器——文章正文、普通页面、分区页内容。
 // 容器自身的卡片 / 宽度 / 栅格由 _article.scss、_post.scss 负责，这里只管
 // 内容元素本身。颜色、间距、圆角、动效全部取自 _tokens.scss。
+//
+// Begonia 扩展（阶段三）：任务列表改由 checkbox 短代码输出 .md-checkbox，
+// 下方任务列表与 .md-checkbox 组件规则为对应扩展；
+// 引用块正文改用正文色（原 --color-quote-text 灰字配淡底对比度不足、看着发暗）；
+// 其余规则与 Hugo 源主题一致。
 // ---------------------------------------------------------------------------
 
 // 标题前四角星（§9.2）：图形走 mask，颜色由 background-color 取令牌，
@@ -376,8 +381,12 @@ $heading-mark: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My
     font-variant-numeric: tabular-nums;
   }
 
-  // 任务列表：Goldmark 只输出裸 checkbox，这里去掉父项圆点并对齐
-  li:has(> input[type="checkbox"]) {
+  // 任务列表与复选框组件（Begonia 阶段三扩展）：checkbox 短代码输出 .md-checkbox，
+  // 任务列表语法映射到同一短代码；兼容宽松列表里包在首段 <p> 中的情况
+  li:has(> .md-checkbox),
+  li:has(> p:first-child > .md-checkbox),
+  li:has(> input[type="checkbox"]),
+  li:has(> p:first-child > input[type="checkbox"]) {
     list-style: none;
   }
 
@@ -385,6 +394,62 @@ $heading-mark: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My
     margin: 0 var(--space-1) 0 0;
     accent-color: var(--color-primary);
     vertical-align: -.08em;
+  }
+
+  // 复选框组件：只读展示；原生 input 保留语义但视觉隐藏，外观由 .md-checkbox-box 绘制
+  .md-checkbox {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 1.05em;
+    height: 1.05em;
+    margin: 0;
+    vertical-align: -.16em;
+    line-height: 1;
+  }
+
+  .md-checkbox-input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .md-checkbox-box {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    border: 1.5px solid var(--color-border);
+    border-radius: .3em;
+    background: var(--color-surface);
+    color: var(--color-on-primary);
+    transition: background-color var(--duration-fast) var(--ease),
+                border-color var(--duration-fast) var(--ease);
+
+    i {
+      font-size: .68em;
+      opacity: 0;
+      transform: scale(.6);
+      transition: opacity var(--duration-fast) var(--ease),
+                  transform var(--duration-fast) var(--ease);
+    }
+  }
+
+  .md-checkbox.is-checked .md-checkbox-box {
+    border-color: var(--color-primary);
+    background: var(--color-primary);
+
+    i {
+      opacity: 1;
+      transform: none;
+    }
   }
 
   // --- 引用 ----------------------------------------------------------------
@@ -400,8 +465,9 @@ $heading-mark: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My
     border-left: 3px solid var(--color-primary);
     border-radius: 0 var(--radius-md) var(--radius-md) 0;
     background: var(--color-quote-bg-1);
-    // 引用正文用独立令牌，颜色见 _tokens.scss；开引号仍是主题色
-    color: var(--color-quote-text);
+    // Begonia 扩展：引用正文改用正文色，淡底上也能看清字
+    // （原 --color-quote-text 灰字在浅色淡底上对比度不足）；开引号仍是主题色
+    color: var(--color-text);
 
     > :first-child { margin-top: 0; }
 

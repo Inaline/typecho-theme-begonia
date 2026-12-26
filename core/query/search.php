@@ -164,6 +164,10 @@ function begonia_query_search_item(array $post, $index = 0)
  */
 function begonia_query_search(array $args = [])
 {
+    // 搜索只需正文纯文本，跳过代码高亮（省去所有文章代码块的高亮开销）
+    if (function_exists('begonia_highlight_enabled')) {
+        begonia_highlight_enabled(false);
+    }
     $query = begonia_query_search_normalize_query($args['q'] ?? '');
     $pageSize = isset($args['page_size']) ? (int)$args['page_size'] : 10;
     if ($pageSize <= 0) {

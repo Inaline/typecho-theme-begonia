@@ -129,6 +129,27 @@ function begonia_component($name, array $vars = [])
 }
 
 /**
+ * 渲染组件并返回 HTML 字符串（供短代码、渲染钩子等需要返回值的地方使用）
+ */
+function begonia_component_html($name, array $vars = [])
+{
+    $level = ob_get_level();
+    ob_start();
+    try {
+        begonia_component($name, $vars);
+    } catch (\Throwable $e) {
+        while (ob_get_level() > $level) {
+            ob_end_clean();
+        }
+        return '';
+    }
+    if (ob_get_level() <= $level) {
+        return '';
+    }
+    return (string)ob_get_clean();
+}
+
+/**
  * 输出主题内置 SVG 图标（对应 Hugo partials/icon.html）
  */
 function begonia_icon(array $opts)

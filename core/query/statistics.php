@@ -676,7 +676,7 @@ function begonia_query_statistics_recent_comments($limit = 10, $offset = 0)
             'initial'        => mb_substr($author, 0, 1, 'UTF-8') ?: '?',
             'role'           => $role,
             'role_label'     => begonia_comment_role_label($role),
-            'avatar'         => begonia_query_gravatar_url((string)($row['mail'] ?? ''), 100),
+            'avatar'         => begonia_query_gravatar_url((string)($row['mail'] ?? ''), 160),
             'excerpt'        => $excerpt,
             'content_title'  => $contentTitle,
             'content_exists' => $hasContent,

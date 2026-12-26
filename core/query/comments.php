@@ -6,9 +6,9 @@
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 
 /**
- * 评论头像 URL（按「功能设置 → 头像 / 评论」配置生成，按 100px 请求保证高分屏清晰）
+ * 评论头像 URL（按「功能设置 → 头像 / 评论」配置生成，按 160px 请求保证高分屏清晰）
  */
-function begonia_query_gravatar_url($mail, $size = 100)
+function begonia_query_gravatar_url($mail, $size = 160)
 {
     $mail = trim((string)$mail);
     if ($mail === '' || !(bool)begonia_option('commentsAvatar', '1')) {
@@ -122,8 +122,8 @@ function begonia_query_comment_payload(array $row, $replyToAuthor = '')
         'addr'            => $meta['addr'],
         'os'              => $meta['os'],
         'browser'         => $meta['browser'],
-        'avatar'          => begonia_query_gravatar_url($mail, 100),
-        'avatar_small'    => begonia_query_gravatar_url($mail, 100),
+        'avatar'          => begonia_query_gravatar_url($mail, 160),
+        'avatar_small'    => begonia_query_gravatar_url($mail, 160),
         'content_html'    => $contentHtml,
         'created'         => $created,
         'time_iso'        => $dt->format('c'),
@@ -373,7 +373,7 @@ function begonia_query_recent_comments($limit = 5)
         }
         $href = ($path && $path !== '#') ? $path . '#comment-' . $coid : '';
 
-        $avatar = begonia_query_gravatar_url((string)($row['mail'] ?? ''), 100);
+        $avatar = begonia_query_gravatar_url((string)($row['mail'] ?? ''), 160);
 
         $seconds = max(0, time() - $created);
         if ($seconds < 60) {

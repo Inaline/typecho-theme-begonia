@@ -1,8 +1,11 @@
 // ---------------------------------------------------------------------------
 // 标签页（DESIGN.md §9.8）
 //
+// Begonia 扩展：导航条底色由 --color-surface 改为 --code-window-bar，
+// 与代码窗口标题栏同色（亮色 #F0F0F0 / 暗色 #3C3F41）；其余规则与 Hugo 源主题一致。
+//
 // 由 shortcodes/tabs.html / tab.html 输出：顶部导航条 + 面板内容。
-// 导航铺 --color-surface，选中项沿用 Header 导航的「主题色文字 + 圆角下划线」；
+// 选中项沿用 Header 导航的「主题色文字 + 圆角下划线」；
 // 面板沿用正文排版，只把首尾块的外边距归零。
 // 无 JS 时导航条保持模板里的 hidden，所有面板连同小标签依次展开；
 // tabs.js 给根元素加 data-tabs-ready 后再只显示当前面板。
@@ -22,7 +25,8 @@
   gap: var(--space-1);
   padding: 0 var(--space-2);
   overflow-x: auto;
-  background: var(--color-surface);
+  // 与代码窗口标题栏同色（Begonia 扩展）
+  background: var(--code-window-bar);
   border-bottom: 1px solid var(--color-border);
   // 标签多时横向滚动，但不显示滚动条，避免压住下划线
   scrollbar-width: none;

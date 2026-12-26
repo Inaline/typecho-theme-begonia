@@ -238,19 +238,19 @@ function begonia_avatar_qq_url($qq)
  *
  * 开启 QQ 邮箱头像时，纯数字 QQ 邮箱优先使用 QQ 头像接口，不再走头像服务；
  * 其余邮箱哈希规则与 Gravatar / Typecho 一致：去除首尾空格并转小写后取 MD5。
- * 评论头像实际显示尺寸为 32 / 40px，但请求图片最小取 100px，避免高分屏缩放时模糊。
+ * 评论头像实际显示尺寸为 32 / 40px，但请求图片最小取 160px，避免高分屏缩放时模糊。
  *
  * @param string|null $mail
- * @param int $size 请求尺寸（10 - 2000，不足 100 按 100 请求）
+ * @param int $size 请求尺寸（10 - 2000，不足 160 按 160 请求）
  * @return string
  */
-function begonia_avatar_url($mail, $size = 100)
+function begonia_avatar_url($mail, $size = 160)
 {
     $size = (int)$size;
     if ($size <= 0) {
-        $size = 100;
+        $size = 160;
     }
-    $size = max(100, min(2000, $size));
+    $size = max(160, min(2000, $size));
 
     $mail = strtolower(trim((string)$mail));
     if (begonia_avatar_qq_enabled()) {
@@ -307,7 +307,7 @@ function begonia_avatar_comments_gravatar($size = 32, $rating = null, $default =
     $escape = function ($value) {
         return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     };
-    // begonia_avatar_url() 最小按 100px 请求，高分屏下保持清晰
+    // begonia_avatar_url() 最小按 160px 请求，高分屏下保持清晰
     $url = begonia_avatar_url($mail, $size);
 
     echo '<img class="avatar" loading="lazy" src="' . $escape($url)
@@ -340,7 +340,7 @@ function begonia_avatar_admin_profile_buffer($content)
             $mail = '';
         }
 
-        $url = begonia_avatar_url($mail, 220);
+        $url = begonia_avatar_url($mail, 240);
         $src = htmlspecialchars($url, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $replaced = preg_replace_callback(
             '#<img\b[^>]*\bclass="[^"]*\bprofile-avatar\b[^"]*"[^>]*>#i',
