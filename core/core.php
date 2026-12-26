@@ -42,6 +42,7 @@ require_once BEGONIA_CORE_DIR . '/helpers.php';
 require_once BEGONIA_CORE_DIR . '/shortcodes.php';
 require_once BEGONIA_CORE_DIR . '/markdown.php';
 require_once BEGONIA_CORE_DIR . '/highlight.php';
+require_once BEGONIA_CORE_DIR . '/math.php';
 require_once BEGONIA_CORE_DIR . '/avatar.php';
 require_once BEGONIA_CORE_DIR . '/query/base.php';
 require_once BEGONIA_CORE_DIR . '/query/normalize.php';

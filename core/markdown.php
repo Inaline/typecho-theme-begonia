@@ -5,7 +5,7 @@
  * 管线顺序：
  *   1. 换行 / 制表符归一（与 HyperDown initText 对齐）
  *   2. 转义短代码（Hugo 注释包裹形式）→ 字面量占位符
- *   3. before 扩展（语法扩展，按 priority 升序）
+ *   3. before 扩展（语法扩展，按 priority 升序；首项为数学公式 $...$ / $$...$$ 提取）
  *   4. 短代码解析渲染（{{< >}} 写占位符；{{% %}} 直接放回 Markdown 源码）
  *   5. HyperDown 解析（enableHtml(true)；内置渲染钩子全部挂在 HyperDown 自身 hook 上）
  *   6. 还原占位符
@@ -20,12 +20,15 @@
  *       hook     function (\Utils\HyperDown $parser, array $context): void
  *       after    function (string $html, array $context): string
  *     $context 含 cid / content_type / mode / placeholder / restore_code / restore_source（before 与 hook 阶段可用：
- *       placeholder: function (string $html): string，注册 HTML 并返回可放进源码或 HTML 的占位符 token；
+ *       placeholder: function (string $html, array $options = []): string，注册 HTML 并返回可放进源码或 HTML 的占位符
+ *       token；$options 可含 block（bool，显式指定块级，默认按 HTML 首标签判断）与 source（原样 Markdown 源码，
+ *       供嵌套渲染时由 restore_source 还原）；
  *       restore_code: function (string $text): string，把代码块中的转义短代码占位符还原为字面量文本；
  *       restore_source: function (string $text): string，把嵌套渲染（tabs / notice）文本中的占位符
  *       还原为原始注释转义写法，由内层管线重新转义）
  *
  * 内置结构类渲染钩子：
+ *   - 数学公式：before 扩展（priority 5）把 $...$ / $$...$$ 提取为占位符（core/math.php 服务端渲染 MathML）
  *   - 任务列表：beforeParseList 把 [x] / [ ] 映射到 checkbox 短代码
  *   - 相邻引用拆分：beforeOptimizeBlocks 去掉引用之间的空白块，阻止 HyperDown 合并相邻引用
  *   - GFM Alerts + 开引号：afterParseQuote
@@ -191,13 +194,22 @@ function begonia_markdown_render(string $text, array $context = []): string
         'seq'          => 0,
         'placeholders' => [],
     ];
-    $makePlaceholder = function (string $html) use ($state): string {
+    $makePlaceholder = function (string $html, array $options = []) use ($state): string {
         $token = $state->prefix . 'T' . $state->seq . 'E';
         $state->seq++;
-        $state->placeholders[$token] = [
+        $entry = [
             'html'  => $html,
-            'block' => begonia_markdown_is_block_html($html),
+            'block' => array_key_exists('block', $options)
+                ? (bool)$options['block']
+                : begonia_markdown_is_block_html($html),
         ];
+        if (isset($options['source'])) {
+            $entry['source'] = (string)$options['source'];
+        }
+        if (isset($options['text'])) {
+            $entry['text'] = (string)$options['text'];
+        }
+        $state->placeholders[$token] = $entry;
         return $token;
     };
 
@@ -450,6 +462,23 @@ function begonia_markdown_wrap_code_window($html, bool $trimTrailingNewline = fa
  */
 function begonia_markdown_register_builtin_extensions(): void
 {
+    // 数学公式：$...$ / $$...$$ 渲染为 MathML（详见 core/math.php）
+    // 必须最先执行：在 HyperDown 解析前替换为占位符，避免公式里的 _ * \ 被当成 Markdown 语法
+    begonia_markdown_register_extension('math', [
+        'priority' => 5,
+        'before' => function (string $markdown, array $context): string {
+            if (!function_exists('begonia_math_extract_markdown')) {
+                return $markdown;
+            }
+            return begonia_math_extract_markdown($markdown, function (string $html, array $options) use ($context): string {
+                if (isset($context['placeholder']) && is_callable($context['placeholder'])) {
+                    return (string)$context['placeholder']($html, $options);
+                }
+                return $html;
+            });
+        },
+    ]);
+
     // 任务列表：把列表项开头的 [x] / [ ] 映射到 checkbox 短代码
     begonia_markdown_register_extension('task-list', [
         'priority' => 10,
