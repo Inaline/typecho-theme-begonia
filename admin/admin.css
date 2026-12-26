@@ -261,3 +261,145 @@ a.begonia-stats-tile:focus-visible{outline:2px solid #467B96;outline-offset:1px}
 @media (max-width: 420px) {
     .begonia-stats-tiles{grid-template-columns:minmax(0,1fr)}
 }
+
+/* 文章 / 独立页面编辑：编辑器行号与自动折行 / 横向滚动切换 */
+.typecho-post-area .begonia-editor-field{display:flex;align-items:stretch;width:100%}
+.typecho-post-area .begonia-editor-field > #text{flex:1 1 auto;width:auto;min-width:0;border-top-left-radius:0;border-bottom-left-radius:0}
+.typecho-post-area #text.begonia-editor-nowrap{white-space:pre;overflow-wrap:normal;word-break:normal;overflow-x:auto}
+.typecho-post-area .begonia-editor-field > #text:focus{outline:none;border-color:#B4C4CD}
+.typecho-post-area .begonia-editor-gutter{flex:0 0 auto;display:block;box-sizing:border-box;min-width:34px;overflow:hidden;border:1px solid #D9D9D6;border-right:0;border-radius:2px 0 0 2px;background:#F6F6F3;color:#AAA;text-align:right;cursor:default;-webkit-user-select:none;user-select:none}
+.typecho-post-area .begonia-editor-lines{display:block;padding:7px 0}
+.typecho-post-area .begonia-editor-line{display:block;padding:0 8px 0 9px;white-space:nowrap}
+.begonia-editor-mirror{position:absolute;top:0;left:-99999px;display:block;visibility:hidden;pointer-events:none;box-sizing:content-box;white-space:pre-wrap}
+.begonia-editor-mirror-line{display:block;white-space:pre-wrap}
+.begonia-editor-tool{display:inline-flex;align-items:center;flex:0 0 auto;margin:0 4px 0 0;padding:0;vertical-align:middle;list-style:none;cursor:default}
+#wmd-button-bar .wmd-button-row.wmd-visualhide + .begonia-editor-tool{visibility:hidden}
+.fullscreen #wmd-button-bar .wmd-button-row.wmd-visualhide + .begonia-editor-tool{visibility:visible}
+.begonia-editor-tool-btn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:26px;height:26px;padding:3px;margin:0;border:0;border-radius:2px;background:transparent;color:#999;font:inherit;line-height:1;cursor:pointer;vertical-align:middle}
+.begonia-editor-tool-btn:hover{background-color:#E9E9E6;color:#555}
+.begonia-editor-tool-btn:focus-visible{outline:2px solid #467B96;outline-offset:1px}
+.begonia-editor-tool-btn svg{display:block;width:16px;height:16px}
+.begonia-editor-icon--nowrap{display:none}
+.begonia-editor-tool-btn.is-nowrap .begonia-editor-icon--wrap{display:none}
+.begonia-editor-tool-btn.is-nowrap .begonia-editor-icon--nowrap{display:block}
+.typecho-post-area .begonia-editor-standalone-bar{display:flex;justify-content:flex-end;margin:0 0 4px}
+.typecho-post-area .begonia-editor-standalone-bar .begonia-editor-tool{margin-right:0}
+.fullscreen .typecho-post-area .begonia-editor-field{display:block}
+.fullscreen .typecho-post-area .begonia-editor-field > #text{flex:none;width:50%;margin-left:0;padding-left:calc(var(--begonia-editor-gutter-width, 40px) + 10px)}
+.fullscreen .typecho-post-area .begonia-editor-gutter{position:absolute;top:53px;left:0;z-index:1000;border:0;border-right:1px solid #F3F3F0;border-radius:0;background:#FFF}
+.fullscreen .typecho-post-area .begonia-editor-lines{padding:20px 0}
+.fullscreen .typecho-post-area .begonia-editor-standalone-bar{display:none}
+.preview .begonia-editor-gutter,.preview .begonia-editor-standalone-bar{display:none!important}
+
+/* 文章 / 独立页面编辑：短代码工具栏第二行（仅图标，样式对齐原生工具栏）
+   工具栏改为两行网格：第一行原生按钮 + 折行 / 撰写预览，第二行短代码按钮；
+   原生按钮在窄屏折成多行时第一行高度自动撑开，第二行与下方正文 / 行号栏随之下移，不会重叠 */
+#wmd-button-bar.begonia-has-shortcode-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center}
+#wmd-button-bar.begonia-has-shortcode-row > .wmd-button-row{grid-column:1;grid-row:1;min-width:0;width:auto;height:auto;min-height:26px}
+#wmd-button-bar.begonia-has-shortcode-row > .begonia-editor-tool{grid-column:2;grid-row:1}
+#wmd-button-bar.begonia-has-shortcode-row > .wmd-edittab{grid-column:3;grid-row:1}
+.begonia-shortcode-row{display:flex;align-items:center;grid-column:1 / -1;grid-row:2;height:26px;margin-top:2px}
+.begonia-shortcode-row[hidden]{display:none!important}
+.begonia-shortcode-row--standalone{margin:0 0 6px}
+.begonia-shortcode-btn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:26px;height:26px;padding:3px;margin:0 4px 0 0;border:0;border-radius:2px;background:transparent;color:#999;font:inherit;font-size:15px;line-height:1;cursor:pointer;vertical-align:middle}
+.begonia-shortcode-btn:hover{background-color:#E9E9E6;color:#555}
+.begonia-shortcode-btn:focus-visible{outline:2px solid #467B96;outline-offset:1px}
+.begonia-shortcode-btn i{display:block;font-size:15px;line-height:1}
+.fullscreen .typecho-post-area.begonia-has-shortcode-row #text{top:var(--begonia-editor-toolbar-height, 81px)}
+.fullscreen .typecho-post-area.begonia-has-shortcode-row .begonia-editor-gutter{top:var(--begonia-editor-toolbar-height, 81px)}
+/* 窄屏还原 Typecho 隐藏次要工具按钮的设计（原规则优先级不足会被行内按钮覆盖），避免折行溢出遮住第二行 */
+@media (max-width: 575px) {
+    #wmd-button-bar.begonia-has-shortcode-row .wmd-button-row li#wmd-spacer2,
+    #wmd-button-bar.begonia-has-shortcode-row .wmd-button-row li#wmd-olist-button,
+    #wmd-button-bar.begonia-has-shortcode-row .wmd-button-row li#wmd-ulist-button,
+    #wmd-button-bar.begonia-has-shortcode-row .wmd-button-row li#wmd-heading-button,
+    #wmd-button-bar.begonia-has-shortcode-row .wmd-button-row li#wmd-hr-button,
+    #wmd-button-bar.begonia-has-shortcode-row .wmd-button-row li#wmd-more-button,
+    #wmd-button-bar.begonia-has-shortcode-row .wmd-button-row li#wmd-spacer3,
+    #wmd-button-bar.begonia-has-shortcode-row .wmd-button-row li#wmd-undo-button,
+    #wmd-button-bar.begonia-has-shortcode-row .wmd-button-row li#wmd-redo-button,
+    #wmd-button-bar.begonia-has-shortcode-row .wmd-button-row li#wmd-spacer4,
+    #wmd-button-bar.begonia-has-shortcode-row .wmd-button-row li#wmd-fullscreen-button,
+    #wmd-button-bar.begonia-has-shortcode-row .wmd-button-row li#wmd-exit-fullscreen-button{display:none}
+}
+
+body.begonia-sc-open{overflow:hidden}
+.begonia-sc-overlay{position:fixed;inset:0;z-index:1200;display:flex;align-items:flex-start;justify-content:center;padding:32px 16px;background:rgba(0,0,0,.35);overflow-y:auto;box-sizing:border-box}
+.begonia-sc-dialog{display:flex;flex-direction:column;width:620px;max-width:100%;max-height:calc(100vh - 64px);margin:auto;background:#FFF;border:1px solid #D9D9D6;border-radius:2px;box-shadow:0 4px 16px rgba(0,0,0,.18);color:#444;box-sizing:border-box}
+.begonia-sc-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;border-bottom:1px solid #E9E9E6}
+.begonia-sc-title{display:flex;align-items:center;gap:8px;margin:0;color:#467B96;font-size:1.05rem;font-weight:bold;line-height:1.4}
+.begonia-sc-title i{font-size:.95em}
+.begonia-sc-close{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:26px;height:26px;padding:0;border:0;border-radius:2px;background:transparent;color:#999;font-size:14px;line-height:1;cursor:pointer}
+.begonia-sc-close:hover{background:#E9E9E6;color:#555}
+.begonia-sc-close:focus-visible,.begonia-sc-icon-btn:focus-visible,.begonia-sc-tab-add:focus-visible{outline:2px solid #467B96;outline-offset:1px}
+.begonia-sc-body{flex:1 1 auto;display:flex;flex-direction:column;gap:14px;min-height:0;padding:16px 20px;overflow-y:auto}
+.begonia-sc-intro{margin:0;color:#777;font-size:.92857em;line-height:1.6}
+.begonia-sc-field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.begonia-sc-label{display:block;color:#333;font-weight:bold;font-size:.95em;line-height:1.5}
+.begonia-sc-desc{margin:0;color:#999;font-size:.9em;line-height:1.5}
+.begonia-sc-field input[type="text"],
+.begonia-sc-field input[type="number"],
+.begonia-sc-field select{width:100%;height:32px;padding:5px 8px;border:1px solid #D9D9D6;border-radius:2px;background:#FFF;box-sizing:border-box;font:inherit}
+.begonia-sc-field select{padding:0 6px}
+.begonia-sc-field input:disabled{background:#F3F3F3;color:#999}
+.begonia-sc-field textarea{width:100%;padding:7px 8px;border:1px solid #D9D9D6;border-radius:2px;background:#FFF;box-sizing:border-box;font-size:.95em;line-height:1.5;resize:vertical}
+.begonia-sc-field textarea.mono{font-family:Menlo, Monaco, Consolas, "Courier New", monospace}
+.begonia-sc-checks{display:flex;flex-wrap:wrap;gap:6px 18px}
+.begonia-sc-check{display:inline-flex;align-items:center;color:#555;font-size:.95em;line-height:1.6;cursor:pointer}
+.begonia-sc-check input{margin:0 3px 0 0;vertical-align:middle}
+.begonia-sc-check input:disabled{cursor:default}
+.begonia-sc-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.begonia-sc-footer{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:12px 20px;border-top:1px solid #E9E9E6;background:#F6F6F3}
+.begonia-sc-error{flex:1 1 140px;margin:0;color:#B94A48;font-size:.9em;line-height:1.5;text-align:left}
+.begonia-sc-error[hidden]{display:none!important}
+
+/* 后台通用：图标选择器（短代码弹窗 / 主题设置菜单编辑器） */
+.begonia-icon-picker{display:flex;flex-direction:column;gap:6px;min-width:0}
+.begonia-icon-control{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}
+.begonia-icon-preview{display:inline-flex;align-items:center;justify-content:center;flex:0 0 32px;width:32px;height:32px;border:1px solid #D9D9D6;border-radius:2px;background:#F6F6F3;color:#467B96;font-size:14px;line-height:1;box-sizing:border-box}
+.begonia-icon-preview.is-default{color:#AAA}
+.begonia-icon-preview.is-empty{background:#FAFAF8;color:#CCC}
+input.begonia-icon-input{flex:1 1 110px;width:auto;min-width:70px;height:32px;padding:5px 8px;border:1px solid #D9D9D6;border-radius:2px;background:#FFF;box-sizing:border-box;font:inherit}
+.begonia-icon-toggle.btn{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;height:32px;padding:0 10px}
+.begonia-icon-toggle.btn i{font-size:12px}
+.begonia-icon-toggle.btn:focus-visible{outline:2px solid #467B96;outline-offset:1px}
+.begonia-icon-clear{padding:2px 2px;border:0;background:transparent;color:#467B96;font-size:.9em;line-height:1.5;cursor:pointer}
+.begonia-icon-clear:hover{color:#499BC3;text-decoration:underline}
+.begonia-icon-clear[hidden]{display:none!important}
+.begonia-icon-panel{padding:8px;border:1px solid #E1E1DE;border-radius:2px;background:#FFF;box-sizing:border-box}
+.begonia-icon-panel[hidden]{display:none!important}
+.begonia-icon-grid{display:grid;grid-template-columns:repeat(auto-fill,30px);gap:4px}
+.begonia-icon-choice{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border:1px solid transparent;border-radius:2px;background:transparent;color:#666;font-size:13px;line-height:1;cursor:pointer}
+.begonia-icon-choice:hover{background:#F3F3F0;color:#467B96}
+.begonia-icon-choice.is-selected{border-color:#467B96;background:#F3F8FA;color:#467B96}
+.begonia-icon-choice:focus-visible{outline:2px solid #467B96;outline-offset:1px}
+.begonia-icon-hint{margin:8px 0 0;color:#999;font-size:.86em;line-height:1.5}
+.begonia-menu-field .begonia-icon-picker{gap:4px}
+.begonia-menu-field .begonia-icon-preview{flex-basis:30px;width:30px;height:30px}
+.begonia-menu-field input.begonia-icon-input{height:30px}
+.begonia-menu-field .begonia-icon-toggle.btn{height:30px}
+
+/* 短代码弹窗：标签页编辑 */
+.begonia-sc-tab-list{display:flex;flex-direction:column;gap:10px}
+.begonia-sc-tab-list:empty{display:none}
+.begonia-sc-tab-card{padding:12px 14px;border:1px solid #E1E1DE;border-radius:2px;background:#FAFAF8}
+.begonia-sc-tab-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.begonia-sc-tab-title{min-width:0;color:#555;font-weight:bold;font-size:.95em;line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.begonia-sc-tab-actions{display:flex;align-items:center;gap:4px;flex:0 0 auto}
+.begonia-sc-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:1px solid #E1E1DE;border-radius:2px;background:#FFF;color:#888;font-size:12px;line-height:1;cursor:pointer}
+.begonia-sc-icon-btn:hover{background:#EFEFEC;color:#555}
+.begonia-sc-icon-btn:disabled{opacity:.4;cursor:default}
+.begonia-sc-icon-btn:disabled:hover{background:#FFF;color:#888}
+.begonia-sc-icon-btn--danger{color:#B94A48}
+.begonia-sc-icon-btn--danger:hover{background:#FBEDED;color:#B94A48;border-color:#E3B7B5}
+.begonia-sc-tab-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-bottom:10px}
+.begonia-sc-tab-add{display:inline-flex;align-items:center;gap:6px;margin-top:4px}
+.begonia-sc-tab-add i{font-size:11px}
+
+@media (max-width: 767px) {
+    .begonia-sc-overlay{padding:12px 10px}
+    .begonia-sc-dialog{max-height:calc(100vh - 24px)}
+    .begonia-sc-header,.begonia-sc-body,.begonia-sc-footer{padding-left:14px;padding-right:14px}
+    .begonia-sc-grid,.begonia-sc-tab-row{grid-template-columns:minmax(0,1fr)}
+    .begonia-sc-tab-row{gap:10px}
+}

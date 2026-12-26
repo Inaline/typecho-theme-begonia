@@ -288,12 +288,16 @@ function begonia_admin_header($header, $unused = null)
         return $header;
     }
 
+    $options = \Widget\Options::alloc();
+    $markdownEnabled = !empty($options->markdown);
+
     $url = begonia_admin_asset_url('admin.css');
     $header .= "\n" . '<link rel="stylesheet" href="' . begonia_attr($url) . '">';
 
     $isSettings = $isAdministrator && begonia_admin_current_route() === 'settings';
     $isStatistics = $isAdministrator && begonia_admin_current_route() === 'statistics';
-    if ($isSettings || $isStatistics || $canEditCategory) {
+    if ($isSettings || $isStatistics || $canEditCategory
+        || (($canEditPost || $canEditPage) && $markdownEnabled)) {
         $header .= "\n" . '<link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/font-awesome/6.7.2/css/all.min.css">';
     }
 
@@ -356,7 +360,79 @@ function begonia_admin_header($header, $unused = null)
         $header .= "\n" . '<script src="' . begonia_attr($scriptUrl) . '" defer></script>';
     }
 
+    if ($canEditPost || $canEditPage) {
+        $scriptUrl = begonia_admin_asset_url('editor-upgrade.js');
+        $header .= "\n" . '<script src="' . begonia_attr($scriptUrl) . '" defer></script>';
+
+        if ($markdownEnabled) {
+            $shortcodeConfig = begonia_admin_shortcode_bar_config();
+            if (!empty($shortcodeConfig['shortcodes'])) {
+                $json = json_encode(
+                    $shortcodeConfig,
+                    JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+                    | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+                    | JSON_INVALID_UTF8_SUBSTITUTE
+                );
+                $header .= "\n" . '<script>window.begoniaShortcodes = ' . $json . ';</script>';
+                $scriptUrl = begonia_admin_asset_url('icon-picker.js');
+                $header .= "\n" . '<script src="' . begonia_attr($scriptUrl) . '" defer></script>';
+                $scriptUrl = begonia_admin_asset_url('shortcode-bar.js');
+                $header .= "\n" . '<script src="' . begonia_attr($scriptUrl) . '" defer></script>';
+            }
+        }
+    }
+
     return $header;
+}
+
+/**
+ * 文章 / 独立页面编辑页短代码标签栏的配置（注入到 window.begoniaShortcodes）
+ *
+ * 汇总已注册短代码的定义（不含渲染回调），供前端生成标签栏与通用参数表单；
+ * noticeTypes 提供提示块类型的中文名与图标，供可视化选择与图标预览使用。
+ *
+ * @return array{shortcodes: object, noticeTypes: array<int, array{value: string, label: string, icon: string}>}
+ */
+function begonia_admin_shortcode_bar_config()
+{
+    $shortcodes = [];
+    if (function_exists('begonia_shortcode_all')) {
+        foreach (begonia_shortcode_all() as $name => $definition) {
+            $params = [];
+            if (!empty($definition['params']) && is_array($definition['params'])) {
+                foreach ($definition['params'] as $key => $spec) {
+                    $params[$key] = [
+                        'type'        => isset($spec['type']) ? (string)$spec['type'] : 'string',
+                        'default'     => array_key_exists('default', $spec) ? $spec['default'] : null,
+                        'required'    => !empty($spec['required']),
+                        'description' => isset($spec['description']) ? (string)$spec['description'] : '',
+                    ];
+                }
+            }
+            $shortcodes[$name] = [
+                'name'        => $name,
+                'description' => isset($definition['description']) ? (string)$definition['description'] : '',
+                'paired'      => !empty($definition['paired']),
+                'params'      => (object)$params,
+            ];
+        }
+    }
+
+    $noticeTypes = [];
+    if (function_exists('begonia_notice_types')) {
+        foreach (begonia_notice_types() as $type => $meta) {
+            $noticeTypes[] = [
+                'value' => $type,
+                'label' => isset($meta['label']) ? (string)$meta['label'] : $type,
+                'icon'  => isset($meta['icon']) ? (string)$meta['icon'] : '',
+            ];
+        }
+    }
+
+    return [
+        'shortcodes'  => (object)$shortcodes,
+        'noticeTypes' => $noticeTypes,
+    ];
 }
 
 /**

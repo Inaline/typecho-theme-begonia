@@ -1207,24 +1207,39 @@
         var fields = createElement('div', 'begonia-menu-fields');
 
         var iconField = createField('图标');
-        var iconRow = createElement('div', 'begonia-menu-icon-row');
-        var iconPreview = createElement('span', 'begonia-menu-icon-preview');
-        var iconPreviewIcon = createElement('i');
-        iconPreviewIcon.setAttribute('data-menu-icon-preview', '');
-        iconPreviewIcon.setAttribute('aria-hidden', 'true');
-        iconPreviewIcon.className = String(item.icon || '');
-        iconPreview.appendChild(iconPreviewIcon);
+        if (window.begoniaIconPicker && typeof window.begoniaIconPicker.create === 'function') {
+            var iconPicker = window.begoniaIconPicker.create({
+                value: String(item.icon || ''),
+                placeholder: '选择或填写图标类名',
+                inputLabel: '图标',
+                inputAttributes: {
+                    'data-menu-field': 'icon',
+                    'list': 'begonia-menu-icon-list'
+                }
+            });
+            iconPicker.previewIcon.setAttribute('data-menu-icon-preview', '');
+            iconField.appendChild(iconPicker.el);
+        } else {
+            // 图标选择器脚本未加载时的兼容回退：保留手写类名与预览
+            var iconRow = createElement('div', 'begonia-menu-icon-row');
+            var iconPreview = createElement('span', 'begonia-menu-icon-preview');
+            var iconPreviewIcon = createElement('i');
+            iconPreviewIcon.setAttribute('data-menu-icon-preview', '');
+            iconPreviewIcon.setAttribute('aria-hidden', 'true');
+            iconPreviewIcon.className = String(item.icon || '');
+            iconPreview.appendChild(iconPreviewIcon);
 
-        var iconInput = document.createElement('input');
-        iconInput.type = 'text';
-        iconInput.setAttribute('data-menu-field', 'icon');
-        iconInput.setAttribute('list', 'begonia-menu-icon-list');
-        iconInput.setAttribute('aria-label', '图标');
-        iconInput.placeholder = '选择图标';
-        iconInput.value = String(item.icon || '');
-        iconRow.appendChild(iconPreview);
-        iconRow.appendChild(iconInput);
-        iconField.appendChild(iconRow);
+            var iconInput = document.createElement('input');
+            iconInput.type = 'text';
+            iconInput.setAttribute('data-menu-field', 'icon');
+            iconInput.setAttribute('list', 'begonia-menu-icon-list');
+            iconInput.setAttribute('aria-label', '图标');
+            iconInput.placeholder = '选择或填写图标类名';
+            iconInput.value = String(item.icon || '');
+            iconRow.appendChild(iconPreview);
+            iconRow.appendChild(iconInput);
+            iconField.appendChild(iconRow);
+        }
         fields.appendChild(iconField);
 
         var nameField = createField('名称');

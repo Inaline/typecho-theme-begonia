@@ -203,8 +203,10 @@ $carouselPosts = begonia_theme_carousel_posts();
 </main>
 
 <?php
+$iconScriptUrl = begonia_admin_asset_url('icon-picker.js');
 $scriptUrl = begonia_admin_asset_url('theme-settings.js');
 ?>
+<script src="<?php echo begonia_attr($iconScriptUrl); ?>" defer></script>
 <script src="<?php echo begonia_attr($scriptUrl); ?>" defer></script>
 <?php
 require $adminDir . 'copyright.php';
